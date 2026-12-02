@@ -42,7 +42,7 @@ p { margin: 0 0 .8em; }
 .field { display: block; margin-bottom: 14px; }
 .field > span { display: block; font-weight: 600; font-size: .92rem; margin-bottom: 4px; }
 .field small { display: block; color: var(--muted); font-size: .8rem; margin-top: 2px; }
-input[type=text], input[type=email], input[type=password], input[type=number], input[type=date], input[type=time], input[type=datetime-local], input[type=color], input:not([type]), select, textarea {
+input[type=text], input[type=email], input[type=url], input[type=search], input[type=password], input[type=number], input[type=date], input[type=time], input[type=datetime-local], input[type=color], input:not([type]), select, textarea {
   width: 100%; font: inherit; padding: 9px 11px; border: 1px solid #c3cad3; border-radius: 8px; background: #fff; color: inherit; }
 input[type=color] { padding: 3px; height: 42px; }
 textarea { min-height: 110px; resize: vertical; }
@@ -132,3 +132,5 @@ input.code-input { font: 600 1.3rem ui-monospace, "SF Mono", Menlo, Consolas, mo
   .public-page { background: #fff; } .public-shell { box-shadow: none; margin: 0; }
   .btn, .foot, .no-print { display: none !important; }
 }
+#druck { display: none; }
+@media print { body.drucken #app { display: none !important; } body.drucken #druck { display: block; } }

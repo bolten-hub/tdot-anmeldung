@@ -1,0 +1,50 @@
+# 1. Veröffentlicht firestore.rules, sobald sich die Datei auf main ändert (oder von Hand).
+# 2. Löscht jeden Morgen personenbezogene Daten, wenn die Löschfrist nach dem letzten Termin abgelaufen ist.
+#
+# Voraussetzung: Repository-Secret FIREBASE_KEY mit dem JSON-Schlüssel eines Google-Dienstkontos,
+# das NUR die Rollen "Firebase Rules Admin" und "Cloud Datastore User" hat.
+# Alles im kostenlosen Spark-Tarif (keine Cloud Functions).
+name: Firebase (Regeln und Löschung)
+
+on:
+  push:
+    branches: [main]
+    paths: [firestore.rules]
+  schedule:
+    - cron: '17 4 * * *'   # täglich ca. 5:17 Uhr (Winterzeit)
+  workflow_dispatch:
+    inputs:
+      aufgabe:
+        description: Was soll passieren?
+        type: choice
+        options: [regeln, loeschen]
+        default: regeln
+
+permissions:
+  contents: read
+
+concurrency:
+  group: firebase
+  cancel-in-progress: false
+
+jobs:
+  firebase:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Regeln veröffentlichen
+        if: github.event_name == 'push' || inputs.aufgabe == 'regeln'
+        env:
+          FIREBASE_KEY: ${{ secrets.FIREBASE_KEY }}
+        run: node werkzeuge/firebase-wartung.mjs regeln
+      - name: Alte Daten löschen
+        if: github.event_name == 'schedule' || inputs.aufgabe == 'loeschen'
+        env:
+          FIREBASE_KEY: ${{ secrets.FIREBASE_KEY }}
+        run: node werkzeuge/firebase-wartung.mjs loeschen

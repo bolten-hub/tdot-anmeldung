@@ -134,7 +134,7 @@ describe('Anmelden', () => {
     let anzahl;
     await env.withSecurityRulesDisabled(async (ctx) => { anzahl = (await getDocs(collection(ctx.firestore(), 'anmeldungen'))).size; });
     const s = await slot('s1');
-    console.log(`Gleichzeitig: ${ok} von 20 angenommen`, erg.filter((e) => e.status === 'rejected').map((e) => e.reason.code || e.reason.message));
+    console.log(`Gleichzeitig: ${ok} von 20 angenommen, Platzzähler ${s.belegt}`);
     assert.ok(ok <= 15, `zu viele: ${ok}`);
     assert.ok(ok >= 10, `zu wenige: ${ok}`);
     assert.equal(s.belegt, ok);
