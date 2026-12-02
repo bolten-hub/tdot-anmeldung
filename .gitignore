@@ -1,0 +1,7 @@
+node_modules/
+dist/
+*.log
+.firebase/
+firebase-debug.log*
+firestore-debug.log*
+dienstkonto*.json

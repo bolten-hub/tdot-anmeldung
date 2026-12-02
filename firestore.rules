@@ -1,0 +1,218 @@
+rules_version = '2';
+
+// Anmeldetool Tag der offenen Tür – Firestore-Regeln (kostenloser Spark-Tarif, ohne Cloud Functions)
+//
+// Grundsatz: alles ist verboten, was hier nicht ausdrücklich erlaubt wird.
+//
+// Sammlungen:
+//   oeffentlich/veranstaltung  Texte und Einstellungen, für alle lesbar
+//   slots/{id}                 Zeitslots mit Kapazität und Zähler "belegt", für alle lesbar (keine Namen)
+//   anmeldungen/{code}         eine Anmeldung; die Dokument-ID ist der geheime Code der Familie
+//   geraete/{uid}              merkt sich je Gerät (anonymes Konto) die eine aktive Anmeldung
+//   protokoll/{id}             Aktivitäten
+//   notizen/{code}             interne Notizen der Schule zu einer Anmeldung
+//   rollen/{uid}               admin oder viewer
+//
+// Familien bekommen beim Öffnen der Seite automatisch ein anonymes Firebase-Konto.
+// Sie können eine Anmeldung nur lesen oder ändern, wenn sie den Code kennen.
+// Eine Liste aller Anmeldungen sehen nur admin und viewer.
+//
+// Überbuchungsschutz: Eine Anmeldung darf nur zusammen mit dem Zähler ihres Slots angelegt,
+// verschoben oder gelöscht werden (gleicher Schreibvorgang). Der Zähler darf dabei nie über die
+// Kapazität steigen. Gleichzeitige Anmeldungen schützt Firestore selbst: der zweite Schreibvorgang
+// sieht den neuen Zählerstand und wird abgelehnt.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------- Hilfsfunktionen ----------
+    function pfad(sammlung, id) {
+      return /databases/$(database)/documents/$(sammlung)/$(id);
+    }
+    function eingeloggt() {
+      return request.auth != null;
+    }
+    function rolle() {
+      return eingeloggt() && exists(pfad('rollen', request.auth.uid))
+        ? get(pfad('rollen', request.auth.uid)).data.rolle
+        : '';
+    }
+    function istAdmin() {
+      return rolle() == 'admin';
+    }
+    function istTeam() {
+      return rolle() == 'admin' || rolle() == 'viewer';
+    }
+    function gueltigerCode(code) {
+      // 12 Zeichen ohne die leicht verwechselbaren I und O (und ohne 0 und 1)
+      return code is string && code.matches('^[A-HJ-NP-Z2-9]{12}$');
+    }
+    function veranstaltung() {
+      return get(pfad('oeffentlich', 'veranstaltung')).data;
+    }
+    function buchungOffen() {
+      let v = veranstaltung();
+      return v.aktiv == true && request.time >= v.buchbarAb && request.time < v.schluss;
+    }
+    function textOk(wert, min, max) {
+      return wert is string && wert.size() >= min && wert.size() <= max;
+    }
+    function emailOk(wert) {
+      return wert is string && wert.size() <= 254
+        && (wert.size() == 0 || wert.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$'));
+    }
+    // Zähler des Slots steigt in diesem Schreibvorgang um genau 1 und bleibt in der Kapazität
+    function slotPlusEins(slotId, code) {
+      let vorher = get(pfad('slots', slotId)).data;
+      let nachher = getAfter(pfad('slots', slotId)).data;
+      return nachher.belegt == vorher.belegt + 1
+        && nachher.belegt <= nachher.kapazitaet
+        && nachher.letzte == code;
+    }
+    // Zähler des Slots sinkt in diesem Schreibvorgang um genau 1
+    function slotMinusEins(slotId, code) {
+      let vorher = get(pfad('slots', slotId)).data;
+      let nachher = getAfter(pfad('slots', slotId)).data;
+      return nachher.belegt == vorher.belegt - 1 && nachher.letzte == code;
+    }
+
+    // ---------- Veranstaltung (öffentlich lesbar) ----------
+    match /oeffentlich/{id} {
+      allow read: if true;
+      allow write: if istAdmin();
+    }
+
+    // ---------- Zeitslots ----------
+    match /slots/{slotId} {
+      allow read: if true;
+      allow create, delete: if istAdmin();
+      allow update: if istAdmin() || (eingeloggt() && zaehlerAenderungOk(slotId));
+
+      // Familien dürfen nur "belegt" (±1) und "letzte" ändern, und nur passend zu ihrer Anmeldung
+      function zaehlerAenderungOk(slotId) {
+        let neu = request.resource.data;
+        let alt = resource.data;
+        let code = neu.letzte;
+        let anm = pfad('anmeldungen', code);
+        return neu.diff(alt).affectedKeys().hasOnly(['belegt', 'letzte'])
+          && gueltigerCode(code)
+          && (
+            // Anmeldung kommt in diesen Slot (neu angelegt oder hierher umgebucht)
+            (neu.belegt == alt.belegt + 1
+              && neu.belegt <= neu.kapazitaet
+              && existsAfter(anm)
+              && getAfter(anm).data.slotId == slotId
+              && (!exists(anm) || get(anm).data.slotId != slotId))
+            ||
+            // Anmeldung verlässt diesen Slot (storniert oder weggebucht)
+            (neu.belegt == alt.belegt - 1
+              && exists(anm)
+              && get(anm).data.slotId == slotId
+              && (!existsAfter(anm) || getAfter(anm).data.slotId != slotId))
+          );
+      }
+    }
+
+    // ---------- Anmeldungen ----------
+    match /anmeldungen/{code} {
+      // Mit Code darf man genau diese eine Anmeldung lesen. Listen nur fürs Team.
+      allow get: if istTeam() || (eingeloggt() && gueltigerCode(code));
+      allow list: if istTeam();
+
+      allow create: if istAdmin() || (eingeloggt() && neueAnmeldungOk(code));
+      allow update: if istAdmin() || (eingeloggt() && aenderungOk(code));
+      allow delete: if istAdmin() || (eingeloggt() && stornoOk(code));
+
+      function neueAnmeldungOk(code) {
+        let d = request.resource.data;
+        let felder = ['slotId', 'familie', 'schwerpunkt', 'email', 'quelle', 'uid', 'erstellt', 'geaendert'];
+        return gueltigerCode(code)
+          && d.keys().hasOnly(felder) && d.keys().hasAll(felder)
+          && d.quelle == 'web'
+          && d.uid == request.auth.uid
+          && d.erstellt == request.time
+          && d.geaendert == request.time
+          && textOk(d.familie, 2, 60)
+          && emailOk(d.email)
+          && d.slotId is string
+          && d.schwerpunkt in veranstaltung().schwerpunkte
+          && buchungOffen()
+          && slotPlusEins(d.slotId, code)
+          // je Gerät nur eine aktive Anmeldung (siehe geraete)
+          && getAfter(pfad('geraete', request.auth.uid)).data.code == code;
+      }
+
+      function aenderungOk(code) {
+        let neu = request.resource.data;
+        let alt = resource.data;
+        return neu.diff(alt).affectedKeys().hasOnly(['slotId', 'schwerpunkt', 'geaendert'])
+          && neu.geaendert == request.time
+          && neu.schwerpunkt in veranstaltung().schwerpunkte
+          && buchungOffen()
+          && (neu.slotId == alt.slotId
+              || (neu.slotId is string
+                  && slotMinusEins(alt.slotId, code)
+                  && slotPlusEins(neu.slotId, code)));
+      }
+
+      function stornoOk(code) {
+        return buchungOffen() && slotMinusEins(resource.data.slotId, code);
+      }
+    }
+
+    // ---------- Gerät -> aktive Anmeldung (Spam-Bremse) ----------
+    // Ein anonymes Konto kann nur dann neu buchen, wenn seine bisherige Anmeldung nicht mehr besteht.
+    match /geraete/{uid} {
+      allow get: if istAdmin() || (eingeloggt() && request.auth.uid == uid);
+      allow list: if istAdmin();
+      allow create: if eingeloggt() && request.auth.uid == uid && geraetOk(request.resource.data);
+      allow update: if eingeloggt() && request.auth.uid == uid && geraetOk(request.resource.data)
+        && !exists(pfad('anmeldungen', resource.data.code));
+      allow delete: if istAdmin();
+
+      function geraetOk(d) {
+        return d.keys().hasOnly(['code']) && gueltigerCode(d.code)
+          && existsAfter(pfad('anmeldungen', d.code))
+          && !exists(pfad('anmeldungen', d.code));
+      }
+    }
+
+    // ---------- Protokoll ----------
+    // Familien dürfen nur zusammen mit einer echten Änderung ihrer Anmeldung einen Eintrag schreiben.
+    // Die ID ist "<code>-<art>", dadurch gibt es höchstens einen Eintrag je Art und Familie.
+    match /protokoll/{id} {
+      allow read: if istTeam();
+      allow create, update: if istAdmin() || (eingeloggt() && familienEintragOk(id));
+      allow delete: if istAdmin();
+
+      function familienEintragOk(id) {
+        let d = request.resource.data;
+        let anm = pfad('anmeldungen', d.code);
+        return d.keys().hasOnly(['zeit', 'art', 'code', 'familie', 'text', 'von'])
+          && d.von == 'familie'
+          && d.zeit == request.time
+          && d.art in ['anmeldung', 'umbuchung', 'schwerpunkt', 'storno']
+          && gueltigerCode(d.code)
+          && id == d.code + '-' + d.art
+          && textOk(d.familie, 0, 60)
+          && textOk(d.text, 0, 200)
+          && (d.art == 'storno'
+              ? (exists(anm) && !existsAfter(anm))
+              : (existsAfter(anm) && getAfter(anm).data.geaendert == request.time));
+      }
+    }
+
+    // ---------- Interne Notizen ----------
+    match /notizen/{code} {
+      allow read: if istTeam();
+      allow write: if istAdmin();
+    }
+
+    // ---------- Rollen ----------
+    match /rollen/{uid} {
+      allow get: if istAdmin() || (eingeloggt() && request.auth.uid == uid);
+      allow list: if istAdmin();
+      allow write: if istAdmin();
+    }
+  }
+}

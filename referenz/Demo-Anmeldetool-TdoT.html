@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Demo – Anmeldetool Tag der offenen Tür · Norbert-Gymnasium Knechtsteden</title>
+<style id="appcss">/* Anmeldetool – Grundlayout. Farben kommen aus den Einstellungen (--primary, --accent). */
+:root { --primary: #1f4e79; --accent: #c8102e; --bg: #fff; --text: #1d232b; --muted: #66707c; --line: #dfe3e8; --soft: #f4f6f9; --ok: #1e7b45; --warn: #9a6200; --err: #b3261e; --radius: 10px; }
+* { box-sizing: border-box; }
+body { margin: 0; font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color: var(--text); background: var(--bg); }
+.wrap { max-width: 860px; margin: 0 auto; padding: 20px 16px 30px; }
+h1 { color: var(--primary); font-size: 1.7rem; margin: .2em 0 .5em; line-height: 1.2; }
+h2 { color: var(--primary); font-size: 1.2rem; margin: 1.6em 0 .6em; }
+h3 { font-size: 1rem; margin: 1.2em 0 .4em; }
+a { color: var(--primary); }
+p { margin: 0 0 .8em; }
+.lead { font-size: 1.1rem; color: var(--muted); margin-top: -.4em; }
+.small { font-size: .88rem; color: var(--muted); }
+.center { text-align: center; }
+.card { background: var(--soft); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; margin: 0 0 16px; }
+.alert { border-radius: var(--radius); padding: 12px 16px; margin: 0 0 14px; border-left: 5px solid; background: var(--soft); }
+.alert-success { border-color: var(--ok); background: #e9f6ee; }
+.alert-info { border-color: var(--primary); background: #eaf1f8; }
+.alert-warning { border-color: var(--warn); background: #fdf4e3; }
+.alert-error { border-color: var(--err); background: #fbeceb; }
+
+/* Termine */
+.slot-date { color: var(--text); border-bottom: 2px solid var(--primary); padding-bottom: 4px; }
+.slot-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+.slot { position: relative; display: flex; flex-direction: column; gap: 3px; border: 2px solid var(--line); border-radius: var(--radius); padding: 10px 12px 10px 38px; cursor: pointer; background: #fff; transition: border-color .15s, background .15s; }
+.slot:hover:not(.disabled) { border-color: var(--primary); }
+.slot input { position: absolute; left: 12px; top: 13px; width: 18px; height: 18px; accent-color: var(--primary); margin: 0; }
+.slot:has(input:checked) { border-color: var(--primary); background: #eef4fa; box-shadow: 0 0 0 2px var(--primary) inset; }
+.slot.disabled { cursor: not-allowed; opacity: .55; background: var(--soft); }
+.slot-time { font-weight: 600; font-size: 1.05rem; }
+.slot-label { font-size: .85rem; color: var(--muted); }
+.badge { display: inline-block; font-size: .78rem; font-weight: 600; border-radius: 99px; padding: 1px 9px; width: fit-content; }
+.badge.ok { background: #e3f3e9; color: var(--ok); }
+.badge.few { background: #fdf0d8; color: var(--warn); }
+.badge.full { background: #fbe4e2; color: var(--err); }
+.badge.muted { background: #e8ebee; color: var(--muted); }
+.badge.current { background: var(--primary); color: #fff; }
+
+/* Formulare */
+.row { display: flex; gap: 14px; flex-wrap: wrap; }
+.row > .field { flex: 1 1 220px; }
+.row > .field-small { flex: 0 1 170px; }
+.field { display: block; margin-bottom: 14px; }
+.field > span { display: block; font-weight: 600; font-size: .92rem; margin-bottom: 4px; }
+.field small { display: block; color: var(--muted); font-size: .8rem; margin-top: 2px; }
+input[type=text], input[type=email], input[type=password], input[type=number], input[type=date], input[type=time], input[type=datetime-local], input[type=color], input:not([type]), select, textarea {
+  width: 100%; font: inherit; padding: 9px 11px; border: 1px solid #c3cad3; border-radius: 8px; background: #fff; color: inherit; }
+input[type=color] { padding: 3px; height: 42px; }
+textarea { min-height: 110px; resize: vertical; }
+input:focus, select:focus, textarea:focus { outline: 2px solid var(--primary); outline-offset: 0; border-color: var(--primary); }
+.check { display: flex; gap: 10px; align-items: flex-start; margin: 10px 0 14px; font-size: .95rem; }
+.check input { margin-top: 4px; width: 18px; height: 18px; flex: none; accent-color: var(--primary); }
+.hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+.btn { display: inline-block; font: inherit; font-weight: 600; border: 2px solid var(--primary); background: var(--primary); color: #fff; padding: 9px 18px; border-radius: 8px; cursor: pointer; text-decoration: none; line-height: 1.3; }
+.btn:hover { filter: brightness(1.1); }
+.btn-big { font-size: 1.1rem; padding: 12px 26px; margin-top: 6px; }
+.btn-ghost { background: #fff; color: var(--primary); }
+.btn-danger { background: var(--err); border-color: var(--err); }
+.btn-small { padding: 4px 10px; font-size: .85rem; border-width: 1px; }
+.inline-form { display: flex; gap: 10px; align-items: center; }
+.inline-form select { width: auto; }
+.danger-zone { border-color: #efc4c0; background: #fdf5f4; }
+dl.summary { display: grid; grid-template-columns: max-content 1fr; gap: 6px 18px; margin: 0 0 12px; }
+dl.summary dt { font-weight: 600; color: var(--muted); }
+dl.summary dd { margin: 0; }
+.foot { margin-top: 36px; padding-top: 12px; border-top: 1px solid var(--line); font-size: .82rem; color: var(--muted); text-align: center; }
+
+/* Admin */
+body.admin { background: #eef1f5; }
+.admin .wrap { max-width: 1200px; }
+.topbar { background: var(--primary); color: #fff; }
+.topbar .inner { max-width: 1200px; margin: 0 auto; padding: 0 16px; display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.topbar .brand { font-weight: 700; margin-right: 16px; padding: 12px 0; }
+.topbar a { color: #fff; text-decoration: none; padding: 12px 10px; font-size: .93rem; opacity: .85; }
+.topbar a.active, .topbar a:hover { opacity: 1; box-shadow: inset 0 -3px 0 #fff; }
+.topbar .right { margin-left: auto; font-size: .85rem; opacity: .9; }
+.admin .card { background: #fff; }
+.evbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 14px; }
+.evbar select { width: auto; }
+table.t { width: 100%; border-collapse: collapse; background: #fff; font-size: .93rem; }
+table.t th, table.t td { padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+table.t th { background: var(--soft); font-size: .82rem; text-transform: uppercase; letter-spacing: .02em; color: var(--muted); }
+table.t tr.sub td { background: #fafbfc; }
+table.t td.num, table.t th.num { text-align: right; white-space: nowrap; }
+.table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius); margin-bottom: 16px; }
+.bar { height: 8px; background: #e6e9ed; border-radius: 99px; overflow: hidden; min-width: 80px; margin-top: 4px; }
+.bar > i { display: block; height: 100%; background: var(--ok); }
+.bar > i.warn { background: var(--warn); } .bar > i.full { background: var(--err); }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 18px; }
+.stat { background: #fff; border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; }
+.stat b { display: block; font-size: 1.7rem; color: var(--primary); line-height: 1.1; }
+.stat span { font-size: .85rem; color: var(--muted); }
+.actions { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+table.t td.actions { display: table-cell; white-space: nowrap; }
+table.t td.actions > * { display: inline-block; margin: 0 4px 4px 0; vertical-align: middle; }
+.actions form { display: inline; margin: 0; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+@media (max-width: 760px) { .grid2 { grid-template-columns: 1fr; } }
+.muted { color: var(--muted); }
+code { background: var(--soft); padding: 1px 5px; border-radius: 4px; font-size: .88em; }
+pre.code { background: #1d232b; color: #e8eaed; padding: 12px; border-radius: 8px; overflow-x: auto; font-size: .82rem; white-space: pre-wrap; word-break: break-all; }
+details summary { cursor: pointer; font-weight: 600; color: var(--primary); }
+
+@media print {
+  .topbar, .no-print, .foot, .evbar { display: none !important; }
+  body.admin { background: #fff; }
+  .table-wrap { border: 0; }
+  table.t { font-size: 11pt; } table.t th { background: #eee !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .print-slot { page-break-after: always; }
+}
+
+body{background:#eef1f5}
+.demobar{position:sticky;top:0;z-index:10;background:#1d232b;color:#fff;font-size:.9rem}
+.demobar .inner{max-width:1200px;margin:0 auto;padding:8px 16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.demobar .tag{background:var(--accent);border-radius:6px;padding:2px 8px;font-weight:700;font-size:.78rem;letter-spacing:.04em}
+.demotabs{display:flex;gap:4px;background:#2d3540;border-radius:9px;padding:3px}
+.demotabs button{font:inherit;border:0;background:transparent;color:#cfd5dc;padding:6px 14px;border-radius:7px;cursor:pointer;position:relative}
+.demotabs button.on{background:#fff;color:#1d232b;font-weight:600}
+#mailcount{background:var(--accent);color:#fff;border-radius:99px;font-size:.72rem;padding:0 6px;margin-left:5px;font-weight:700}
+.demobar .hint{color:#aab3bd;font-size:.8rem;margin-left:auto}
+.demobar .reset{font:inherit;font-size:.8rem;background:none;border:1px solid #56606c;color:#cfd5dc;border-radius:6px;padding:4px 10px;cursor:pointer}
+.public-shell{background:#fff;max-width:900px;margin:22px auto;border-radius:12px;box-shadow:0 2px 14px rgba(0,0,0,.08)}
+.public-shell .wrap{padding:26px 26px 20px}
+.iframe-note{max-width:900px;margin:18px auto -8px;font-size:.8rem;color:#66707c;padding:0 4px}
+.admin-shell .wrap{max-width:1200px}.admin-shell .card{background:#fff}
+.mailbox{display:grid;grid-template-columns:300px 1fr;gap:16px;align-items:start}
+@media(max-width:760px){.mailbox{grid-template-columns:1fr}}
+.maillist{background:#fff;border:1px solid var(--line);border-radius:var(--radius);max-height:600px;overflow:auto}
+.mailitem{display:block;padding:10px 12px;border-bottom:1px solid var(--line);text-decoration:none;color:var(--text)}
+.mailitem b{display:block;font-weight:500;font-size:.92rem}
+.mailitem span{font-size:.78rem;color:var(--muted)}
+.mailitem.unread b{font-weight:700}.mailitem.unread{border-left:4px solid var(--accent)}
+.mailitem.sel{background:#eef4fa}
+.mailview{background:#fff}
+.mailhead{border-bottom:1px solid var(--line);padding-bottom:10px;margin-bottom:10px}
+.mailbody{white-space:pre-wrap;font:inherit;margin:0 0 14px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 14px}
+.chip{position:relative;cursor:pointer}
+.chip input{position:absolute;opacity:0;pointer-events:none}
+.chip span{display:inline-block;border:2px solid var(--line);background:#fff;border-radius:99px;padding:6px 16px;font-weight:600;font-size:.95rem}
+.chip:hover span{border-color:var(--primary)}
+.chip input:checked+span{background:var(--primary);border-color:var(--primary);color:#fff}
+.chip input:checked+span::before{content:'✓ '}
+.chip input:focus-visible+span{outline:2px solid var(--primary);outline-offset:2px}
+.hbar{display:grid;grid-template-columns:110px 1fr 34px;gap:10px;align-items:center;margin:8px 0}
+.hbar .bar{margin:0;height:12px}.hbar .bar i{background:var(--primary)}.hbar b{text-align:right}
+.fakelink{color:var(--primary);text-decoration:underline;word-break:break-all}
+</style></head>
+<body>
+<div class="demobar"><div class="inner">
+<span class="tag">DEMO</span>
+<div class="demotabs">
+<button data-act="tab" data-v="public">👪 Elternansicht</button>
+<button data-act="tab" data-v="mail">✉️ E-Mail-Postfach<span id="mailcount" style="display:none"></span></button>
+<button data-act="tab" data-v="admin">🔒 Admin-Bereich</button>
+</div>
+<span class="hint">Alle Daten sind erfunden · nichts wird gespeichert oder verschickt</span>
+<button class="reset" data-act="reset">Zurücksetzen</button>
+</div></div>
+<div id="app"></div>
+<script>
+/* ============================================================
+   DEMO – Anmeldetool Tag der offenen Tür (alles im Browser)
+   Version 3 – nach Rückmeldung der Schulleitung
+   ============================================================ */
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const WD = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
+const pad = n => String(n).padStart(2, '0');
+const ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const fmtDate = (s, wd = true) => { const d = new Date(s + 'T12:00'); return (wd ? WD[d.getDay()] + ', ' : '') + `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()}`; };
+const fmtDT = ts => { if (!ts) return '–'; const d = new Date(ts); return `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()}, ${pad(d.getHours())}:${pad(d.getMinutes())} Uhr`; };
+const short = ts => { const d = new Date(ts); return `${pad(d.getDate())}.${pad(d.getMonth() + 1)}. ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+const dtInput = ts => { if (!ts) return ''; const d = new Date(ts); return `${ymd(d)}T${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+const token = () => Math.random().toString(16).slice(2) + Math.random().toString(16).slice(2);
+const SCHOOL = 'Norbert-Gymnasium Knechtsteden';
+const INTERESTS = ['Sprachen', 'Sport', 'MINT', 'Musik', 'Projektarbeit'];
+
+/* ---------------------------------------------------------- Startdaten */
+const nextSat = (() => { const d = new Date(); d.setDate(d.getDate() + 10); while (d.getDay() !== 6) d.setDate(d.getDate() + 1); return ymd(d); })();
+let S;
+function seed() {
+  let sid = 0, rid = 0;
+  const slots = ['08:00', '09:15', '10:30'].map(t => ({ id: ++sid, date: nextSat, start: t, end: '', cap: 15, label: '' }));
+  const last = ['Becker', 'Schmitz', 'Hoffmann', 'Yilmaz', 'Wagner', 'Richter', 'Klein', 'Schulz', 'Neumann', 'Krüger', 'Wolf', 'Braun', 'Zimmermann', 'Hartmann', 'Lehmann', 'Fischer', 'Koch', 'Weber', 'Meyer', 'Schäfer', 'Bauer', 'Kaya', 'Jansen', 'Peters', 'Lange', 'Vogel', 'Roth', 'Kühn'];
+  let seedv = 7; const rnd = () => (seedv = (seedv * 16807) % 2147483647) / 2147483647;
+  const counts = { 1: 15, 2: 9, 3: 4 };
+  const regs = []; let i = 0;
+  const t0 = Date.now() - 6 * 86400000;
+  for (const [sl, n] of Object.entries(counts)) for (let k = 0; k < n; k++, i++) {
+    const l = last[(i * 5) % last.length];
+    const W = [0.2, 0.25, 0.3, 0.12, 0.13]; let x = rnd(), j = 0; while (j < 4 && x > W[j]) { x -= W[j]; j++; } const ints = [INTERESTS[j]];
+    regs.push({ id: ++rid, slotId: +sl, childLast: l, email: `familie.${l.toLowerCase().replace(/ü/g, 'ue').replace(/ä/g, 'ae').replace(/ö/g, 'oe')}${i}@example.de`,
+      interests: ints, verified: true, token: token(), created: t0 + i * 4 * 3600000, source: 'web', note: '' });
+  }
+  regs[5].source = 'admin'; regs[5].email = ''; regs[5].note = 'telefonisch angemeldet';
+  S = {
+    ev: { title: 'Tag der offenen Tür ' + nextSat.slice(0, 4),
+      intro: 'Vielen Dank für Ihre Anmeldung zu einem Terminslot. Das erleichtert uns zur Planung, möglichst gut auf die Bedürfnisse aller Familien eingehen zu können.',
+      info: 'Treffpunkt: Foyer am Haupteingang. Bitte kommen Sie ca. 10 Minuten vor Beginn.',
+      openAt: Date.now() - 7 * 86400000, closeAt: new Date(nextSat + 'T18:00').getTime() - 86400000,
+      optin: true, reminderDays: 2, deleteDays: 28, active: true, interests: [...INTERESTS] },
+    slots, regs, sid, rid, mails: [], activity: [], notify: 'daily', notifyEmail: 'sekretariat@norbert-gymnasium.de', lastParentMail: null,
+    ui: { tab: 'public', pv: 'book', token: null, last: null, msg: null, errors: [], ap: 'home', logged: false, aflash: [], regId: null, slotFilter: 0, mailOpen: null },
+  };
+  log('Demo gestartet – Beispieldaten geladen');
+}
+
+/* ------------------------------------------------------------- Logik */
+const slot = id => S.slots.find(s => s.id === +id);
+const reg = id => S.regs.find(r => r.id === +id);
+const regsOf = s => S.regs.filter(r => r.slotId === s.id).sort((a, b) => a.created - b.created);
+const free = s => Math.max(0, s.cap - regsOf(s).length);
+const slotTime = s => s.start + (s.end ? '–' + s.end : '') + ' Uhr';
+const slotLabel = s => s ? fmtDate(s.date) + ', ' + slotTime(s) + (s.label ? ` (${s.label})` : '') : '?';
+const sortedSlots = () => [...S.slots].sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start));
+const child = r => 'Familie ' + r.childLast;
+const state = () => Date.now() < (S.ev.openAt || Infinity) ? 'before' : (S.ev.closeAt && Date.now() > S.ev.closeAt ? 'closed' : 'open');
+const intList = r => r.interests.length ? r.interests.join(', ') : '–';
+function log(msg) { S.activity.unshift({ t: Date.now(), msg }); }
+function countInterests(list) { const c = {}; S.ev.interests.forEach(i => c[i] = 0); list.forEach(r => r.interests.forEach(i => { if (i in c) c[i]++; })); return c; }
+
+function mail(to, subject, body, link) {
+  if (!to) return;
+  const id = S.mails.length + 1;
+  S.mails.unshift({ id, to, subject, body, link, t: Date.now(), read: false });
+  if (to !== S.notifyEmail) S.lastParentMail = id;
+}
+const sig = `\n\nMit freundlichen Grüßen\n${SCHOOL}`;
+const hello = 'Guten Tag,\n\n';
+const hint = () => S.ev.info ? `\n\n${S.ev.info}` : '';
+const details = r => `Termin: ${slotLabel(slot(r.slotId))}\nFamilienname: ${r.childLast}${r.interests.length ? '\nBesonderes Interesse: ' + r.interests.join(', ') : ''}`;
+function mailConfirm(r) {
+  mail(r.email, 'Anmeldebestätigung: ' + S.ev.title, hello + `vielen Dank für die Anmeldung zum „${S.ev.title}“.\n\n${details(r)}${hint()}\n\nÜber diesen Link können Sie die Anmeldung jederzeit ansehen, auf einen anderen Termin ändern oder stornieren:\n[LINK]\n\nWir freuen uns auf Ihren Besuch!` + sig, { type: 'manage', token: r.token });
+}
+function notifyAdmin(text) { if (S.notify === 'instant') mail(S.notifyEmail, '[Anmeldung] ' + text.split('\n')[0], text + '\n\nÜbersicht: …/anmeldung/admin/'); }
+
+function createReg(slotId, d, opts = {}) {
+  const s = slot(slotId);
+  if (!s) return { error: 'Bitte wählen Sie einen Termin.' };
+  if (free(s) < 1 && !opts.force) return { error: 'Dieser Termin ist leider inzwischen ausgebucht. Bitte wählen Sie einen anderen.' };
+  const verified = !!opts.verified || !S.ev.optin || !d.email;
+  const r = { id: ++S.rid, slotId: s.id, ...d, verified, token: token(), created: Date.now(), source: opts.source || 'web', note: d.note || '' };
+  S.regs.push(r);
+  log(`Anmeldung: ${child(r)} – ${slotLabel(s)}${r.source === 'admin' ? ' [durch Admin]' : ''}`);
+  if (r.email) {
+    if (!verified) mail(r.email, 'Bitte bestätigen: ' + S.ev.title, hello + `bitte bestätigen Sie die Anmeldung zum „${S.ev.title}“\n\n${details(r)}\n\nmit einem Klick auf diesen Link:\n[LINK]\n\nOhne Bestätigung verfällt die Reservierung nach 24 Stunden automatisch.` + sig, { type: 'confirm', token: r.token });
+    else if (!opts.silent) mailConfirm(r);
+  }
+  if (r.source === 'web') notifyAdmin(`Neue Anmeldung: ${child(r)}\n${slotLabel(s)}`);
+  return { reg: r };
+}
+function changeSlot(r, newId, opts = {}) {
+  const ns = slot(newId), old = slot(r.slotId);
+  if (!ns) return 'Bitte wählen Sie einen Termin.';
+  if (ns.id === r.slotId) return opts.admin ? 'Die Anmeldung ist bereits in diesem Slot.' : 'Das ist bereits Ihr Termin.';
+  if (free(ns) < 1 && !opts.force) return 'Der gewählte Termin ist leider ausgebucht.';
+  r.slotId = ns.id;
+  log(`Umbuchung: ${child(r)} von ${slotLabel(old)} nach ${slotLabel(ns)}${opts.admin ? ' [durch Admin]' : ''}`);
+  if (!opts.silent) mail(r.email, 'Terminänderung: ' + S.ev.title, hello + `${opts.admin ? 'die Anmeldung wurde von der Schule auf einen anderen Termin verlegt.' : 'die Anmeldung wurde erfolgreich geändert.'}\n\n${details(r)}${hint()}\n\nAnmeldung ansehen, ändern oder stornieren:\n[LINK]` + sig, { type: 'manage', token: r.token });
+  if (!opts.admin) notifyAdmin(`Umbuchung: ${child(r)}\nneu: ${slotLabel(ns)}`);
+  return null;
+}
+function cancelReg(r, by = 'user', notify = true, reason = '') {
+  const s = slot(r.slotId);
+  S.regs = S.regs.filter(x => x.id !== r.id);
+  log(`${by === 'admin' ? 'Entfernt durch Admin' : 'Storniert'}: ${child(r)} – ${slotLabel(s)}`);
+  if (notify && r.verified) mail(r.email, 'Stornierung: ' + S.ev.title, hello + (by === 'admin'
+    ? `die Anmeldung von ${child(r)} für den Termin ${slotLabel(s)} wurde von der Schule aufgehoben.${reason ? '\n\n' + reason : ''}\n\nBei Fragen antworten Sie gerne auf diese E-Mail.`
+    : `hiermit bestätigen wir die Stornierung der Anmeldung von ${child(r)} für den Termin ${slotLabel(s)}.\n\nSie können sich jederzeit neu anmelden, solange noch Plätze frei sind.`) + sig);
+  if (by === 'user') notifyAdmin(`Stornierung: ${child(r)}\n${slotLabel(s)}`);
+}
+
+/* ----------------------------------------------------------- Rendering */
+const box = (t, html) => `<div class="alert alert-${t}">${html}</div>`;
+const nl2p = s => (s || '').trim().split(/\n{2,}/).filter(Boolean).map(p => `<p>${esc(p).replace(/\n/g, '<br>')}</p>`).join('');
+const interestChecks = (sel = [], req = true) => `<div class="chips" role="radiogroup">${S.ev.interests.map(i => `<label class="chip"><input type="radio" name="int" value="${esc(i)}"${sel.includes(i) ? ' checked' : ''}${req ? ' required' : ''}><span>${esc(i)}</span></label>`).join('')}</div>`;
+
+function slotPicker(selected = null, current = null, selectable = true) {
+  const groups = {};
+  sortedSlots().forEach(s => (groups[s.date] ||= []).push(s));
+  return '<div class="slots">' + Object.entries(groups).map(([d, list]) => `<h3 class="slot-date">${fmtDate(d)}</h3><div class="slot-grid">` + list.map(s => {
+    const f = free(s), cur = current === s.id, dis = !selectable || cur || f < 1;
+    const badge = cur ? '<span class="badge current">Ihr Termin</span>' : f < 1 ? '<span class="badge full">ausgebucht</span>' : f <= 3 ? `<span class="badge few">noch ${f} frei</span>` : `<span class="badge ok">${f} Plätze frei</span>`;
+    return `<label class="slot${dis ? ' disabled' : ''}"><input type="radio" name="slot" value="${s.id}"${dis ? ' disabled' : ''}${selected === s.id ? ' checked' : ''} required><span class="slot-time">${esc(slotTime(s))}</span>${s.label ? `<span class="slot-label">${esc(s.label)}</span>` : ''}${badge}</label>`;
+  }).join('') + '</div>').join('') + '</div>';
+}
+
+function renderPublic() {
+  const u = S.ui, ev = S.ev;
+  const foot = `<footer class="foot">${SCHOOL} · <a href="#" onclick="return false">Datenschutz</a></footer>`;
+  if (!ev.active) return `<h1>Anmeldung</h1>${box('info', 'Zurzeit ist keine Veranstaltung zur Anmeldung freigeschaltet.')}${foot}`;
+  const errs = u.errors.map(e => box('error', esc(e))).join('');
+  let h = '';
+  if (u.pv === 'success') {
+    const r = reg(u.last);
+    if (!r) { u.pv = 'book'; return renderPublic(); }
+    h += `<h1>${esc(ev.title)}</h1>` + (!r.verified
+      ? box('warning', `<strong>Fast geschafft!</strong> Wir haben Ihnen eine E-Mail an <strong>${esc(r.email)}</strong> geschickt. Bitte klicken Sie auf den Bestätigungslink darin – erst dann ist die Anmeldung gültig.<br><em class="small">Demo: Öffnen Sie oben den Reiter „E-Mail-Postfach“.</em>`)
+      : box('success', `<strong>Vielen Dank, die Anmeldung war erfolgreich!</strong> Eine Bestätigung wurde an ${esc(r.email)} geschickt.`));
+    h += `<div class="card"><dl class="summary"><dt>Termin</dt><dd>${esc(slotLabel(slot(r.slotId)))}</dd><dt>Familienname</dt><dd>${esc(r.childLast)}</dd><dt>Besonderes Interesse</dt><dd>${esc(intList(r))}</dd></dl>${nl2p(ev.info)}</div>`
+      + `<p><button class="btn btn-ghost" data-act="pv" data-v="book">Zurück zur Übersicht</button></p>`;
+    return h + foot;
+  }
+  if (u.pv === 'manage') {
+    const r = S.regs.find(x => x.token === u.token);
+    if (!r) return `<h1>Anmeldung nicht gefunden</h1>${box('info', u.msg === 'cancelled' ? 'Die Anmeldung wurde storniert. Eine Bestätigung haben wir Ihnen per E-Mail geschickt.' : 'Zu diesem Link gibt es keine Anmeldung mehr.')}<p><button class="btn" data-act="pv" data-v="book">Zur Anmeldung</button></p>` + foot;
+    const canEdit = state() === 'open' && r.verified;
+    h += `<h1>Ihre Anmeldung</h1><p class="lead">${esc(ev.title)}</p>` + (u.msg ? box('success', esc(u.msg)) : '') + errs;
+    h += `<div class="card"><dl class="summary"><dt>Termin</dt><dd><strong>${esc(slotLabel(slot(r.slotId)))}</strong> <span class="badge ok">bestätigt</span></dd>`
+      + `<dt>Familienname</dt><dd>${esc(r.childLast)}</dd><dt>E-Mail</dt><dd>${esc(r.email)}</dd><dt>Besonderes Interesse</dt><dd>${esc(intList(r))}</dd></dl>${nl2p(ev.info)}</div>`;
+    if (!canEdit) return h + (state() === 'closed' ? box('info', 'Online-Änderungen sind nicht mehr möglich. Bitte wenden Sie sich direkt an die Schule.') : '') + foot;
+    h += `<h2>Termin ändern</h2><form data-form="m_change" class="booking"><p class="small">Der bisherige Platz wird erst freigegeben, wenn die Umbuchung geklappt hat.</p>${slotPicker(null, r.slotId)}<button class="btn">Termin ändern</button></form>`;
+    h += `<h2>Schwerpunkt ändern</h2><form data-form="m_interests" class="card">${interestChecks(r.interests)}<button class="btn btn-ghost">Speichern</button></form>`;
+    h += `<h2>Anmeldung stornieren</h2><form data-form="m_cancel" class="card danger-zone"><label class="check"><input type="checkbox" name="confirm" value="1" required> <span>Ja, ich möchte die Anmeldung stornieren. Der Platz wird für andere Familien freigegeben.</span></label><button class="btn btn-danger">Anmeldung stornieren</button></form>`;
+    return h + foot;
+  }
+  if (u.pv === 'resend') {
+    return `<h1>${esc(ev.title)}</h1><h2>Anmeldung verwalten</h2>` + (u.msg ? box('success', esc(u.msg)) : '') + errs
+      + `<p>Sie haben sich bereits angemeldet und möchten den Termin ändern oder stornieren? Geben Sie Ihre E-Mail-Adresse ein – wir schicken Ihnen den persönlichen Link.</p>`
+      + `<form data-form="resend" class="card"><label class="field"><span>E-Mail-Adresse</span><input type="email" name="email" required></label><button class="btn">Link zusenden</button> <button type="button" class="btn btn-ghost" data-act="pv" data-v="book">Zurück</button></form>` + foot;
+  }
+  const st = state(), f = u.form || {};
+  h += `<h1>${esc(ev.title)}</h1>${nl2p(ev.intro)}`;
+  if (st === 'before') h += box('info', `Die Anmeldung ist ab <strong>${fmtDT(ev.openAt)}</strong> möglich. Hier sehen Sie bereits die geplanten Termine.`);
+  if (st === 'closed') h += box('info', 'Die Online-Anmeldung ist geschlossen.');
+  h += errs;
+  if (!S.slots.length) return h + box('info', 'Es sind noch keine Termine eingetragen.') + foot;
+  h += `<form data-form="register" class="booking"><h2>1. Termin wählen</h2>${slotPicker(+f.slot || null, null, st === 'open')}`;
+  if (st === 'open') {
+    h += `<h2>2. Ihre Angaben</h2><div class="card"><div class="row"><label class="field"><span>Familienname *</span><input name="childLast" required value="${esc(f.childLast)}" autocomplete="family-name"></label>`
+      + `<label class="field"><span>E-Mail-Adresse für die Bestätigung *</span><input type="email" name="email" required value="${esc(f.email)}"></label></div>`
+      + `<div class="field"><span>Besonderes Interesse * <small style="display:inline;font-weight:400">(bitte einen Schwerpunkt wählen)</small></span>${interestChecks(f.int || [])}</div>`
+      + '<label class="check"><input type="checkbox" name="privacy" value="1" required> <span>Ich bin einverstanden, dass die Angaben zur Organisation des Termins gespeichert und spätestens einige Wochen nach der Veranstaltung gelöscht werden. <a href="#" onclick="return false">Datenschutzerklärung</a> *</span></label>'
+      + '<button class="btn btn-big">Verbindlich anmelden</button></div>';
+  }
+  h += '</form><p class="small center"><a href="#" data-act="pv" data-v="resend">Bereits angemeldet? Termin ändern oder stornieren</a></p>';
+  return h + foot;
+}
+
+function renderMail() {
+  const u = S.ui;
+  let h = `<h1>E-Mail-Postfach <span class="small">(simuliert)</span></h1><p class="small">Hier landen in der Demo alle E-Mails, die das Tool verschicken würde – an Familien und an die Schule. Im echten Betrieb gehen sie über <code>info@norbert-gymnasium.de</code> raus.</p>`;
+  if (!S.mails.length) return h + box('info', 'Noch keine E-Mails. Melden Sie in der Elternansicht eine Familie an – die Bestätigung erscheint dann hier.');
+  const m = S.mails.find(x => x.id === u.mailOpen) || S.mails[0];
+  m.read = true;
+  h += `<div class="mailbox"><div class="maillist">` + S.mails.map(x => `<a href="#" class="mailitem${x.read ? '' : ' unread'}${m.id === x.id ? ' sel' : ''}" data-act="openmail" data-v="${x.id}"><b>${esc(x.subject)}</b><span>an ${esc(x.to)} · ${short(x.t)}</span></a>`).join('') + '</div>';
+  const linkBtn = m.link ? `<button class="btn" data-act="maillink" data-v="${m.id}">${m.link.type === 'confirm' ? 'Anmeldung bestätigen' : 'Anmeldung verwalten'} ↗</button>` : '';
+  const body = esc(m.body).replace('[LINK]', m.link ? `<span class="fakelink">https://www.norbert-gymnasium.de/anmeldung/${m.link.type === 'confirm' ? 'confirm' : 'manage'}.php?t=${m.link.token.slice(0, 12)}…</span>` : '');
+  h += `<div class="mailview card"><div class="mailhead"><b>${esc(m.subject)}</b><br><span class="small">Von: ${SCHOOL} &lt;info@norbert-gymnasium.de&gt;<br>An: ${esc(m.to)} · ${fmtDT(m.t)}</span></div><pre class="mailbody">${body}</pre>${linkBtn ? `<p>${linkBtn} <span class="small">(entspricht dem Klick auf den Link)</span></p>` : ''}</div></div>`;
+  return h;
+}
+
+/* --------------------------------------------------------------- Admin */
+const bar = (u, c) => { const p = c ? Math.min(100, Math.round(u / c * 100)) : 100; return `<div class="bar"><i class="${p >= 100 ? 'full' : p >= 80 ? 'warn' : ''}" style="width:${p}%"></i></div>`; };
+const intSummary = list => Object.entries(countInterests(list)).filter(([, n]) => n).map(([k, n]) => `${esc(k)} ${n}`).join(' · ') || '<span class="muted">–</span>';
+
+function renderAdmin() {
+  const u = S.ui, ev = S.ev;
+  if (!u.logged) return `<div class="card" style="max-width:420px;margin:30px auto;background:#fff"><h1>Admin-Anmeldung</h1>${u.errors.map(e => box('error', esc(e))).join('')}<form data-form="login">`
+    + `<label class="field"><span>Benutzername</span><input name="user" value="admin"></label><label class="field"><span>Passwort</span><input type="password" name="pw" placeholder="Demo-Passwort: demo"></label><button class="btn">Anmelden</button></form>`
+    + '<p class="small">Demo-Zugang: Benutzer <code>admin</code>, Passwort <code>demo</code></p></div>';
+  const nav = { home: 'Übersicht', regs: 'Anmeldungen', slots: 'Zeitslots', event: 'Veranstaltung', mail: 'Rundmail', log: 'Protokoll', settings: 'Einstellungen' };
+  let h = `<nav class="topbar"><div class="inner"><span class="brand">Anmeldung · Admin</span>` + Object.entries(nav).map(([k, l]) => `<a href="#" data-act="ap" data-v="${k}"${u.ap === k ? ' class="active"' : ''}>${l}</a>`).join('')
+    + `<span class="right">admin · <a href="#" data-act="logout">Abmelden</a></span></div></nav><div class="wrap">` + u.aflash.map(([t, m]) => box(t, esc(m))).join('');
+  u.aflash = [];
+  const slots = sortedSlots();
+  switch (u.ap) {
+  case 'home': {
+    const cap = slots.reduce((a, s) => a + s.cap, 0), n = S.regs.length, st = state();
+    const ic = countInterests(S.regs), max = Math.max(1, ...Object.values(ic));
+    h += `<h1>${esc(ev.title)}</h1>` + box(st === 'open' ? 'success' : 'info', st === 'before' ? 'Anmeldung öffnet am ' + fmtDT(ev.openAt) : st === 'open' ? 'Anmeldung ist geöffnet' + (ev.closeAt ? ' (bis ' + fmtDT(ev.closeAt) + ')' : '') : 'Anmeldung ist geschlossen')
+      + `<div class="stats"><div class="stat"><b>${n} / ${cap}</b><span>angemeldete Familien / Plätze</span></div><div class="stat"><b>${cap - n}</b><span>freie Plätze</span></div><div class="stat"><b>${S.regs.filter(r => !r.verified).length}</b><span>noch nicht per Mail bestätigt</span></div></div>`
+      + `<div class="actions" style="margin-bottom:12px"><button class="btn btn-small" data-act="csv">Excel-Export (CSV)</button><button class="btn btn-small btn-ghost" data-act="print" data-v="0">Druckliste (alle Slots)</button><button class="btn btn-small btn-ghost" data-act="ap" data-v="add">Familie manuell eintragen</button></div>`
+      + '<div class="table-wrap"><table class="t"><tr><th>Termin</th><th>Belegung</th><th>Besonderes Interesse</th><th></th></tr>'
+      + slots.map(s => `<tr><td><strong>${fmtDate(s.date)}</strong><br>${esc(slotTime(s))}${s.label ? ' · ' + esc(s.label) : ''}</td><td>${regsOf(s).length} / ${s.cap} Familien${bar(regsOf(s).length, s.cap)}</td><td class="small">${intSummary(regsOf(s))}</td>`
+        + `<td class="actions"><button class="btn btn-small btn-ghost" data-act="regs" data-v="${s.id}">Liste</button><button class="btn btn-small btn-ghost" data-act="print" data-v="${s.id}">Drucken</button></td></tr>`).join('') + '</table></div>'
+      + `<div class="grid2"><div class="card"><h2 style="margin-top:0">Schwerpunkte (alle Slots)</h2><p class="small">Je Familie ein Schwerpunkt – hilft bei der Planung, z. B. wie viele Kolleginnen und Kollegen aus welchem Bereich je Slot gebraucht werden.</p>`
+      + Object.entries(ic).map(([k, v]) => `<div class="hbar"><span>${esc(k)}</span><div class="bar"><i style="width:${Math.round(v / max * 100)}%"></i></div><b>${v}</b></div>`).join('') + '</div>'
+      + '<div class="card"><h2 style="margin-top:0">Letzte Aktivitäten</h2><table class="t">' + S.activity.slice(0, 8).map(a => `<tr><td class="muted" style="white-space:nowrap">${short(a.t)}</td><td>${esc(a.msg)}</td></tr>`).join('') + '</table></div></div>';
+    break;
+  }
+  case 'regs': {
+    const flt = +u.slotFilter;
+    h += `<h1>Anmeldungen</h1><div class="evbar"><select data-change="slotFilter"><option value="0">Alle Zeitslots</option>${slots.map(s => `<option value="${s.id}"${flt === s.id ? ' selected' : ''}>${esc(slotLabel(s))}</option>`).join('')}</select>`
+      + `<button class="btn btn-small btn-ghost" data-act="csv">CSV</button><button class="btn btn-small btn-ghost" data-act="print" data-v="${flt}">Drucken</button><button class="btn btn-small" data-act="ap" data-v="add">+ Familie eintragen</button></div>`;
+    slots.filter(s => !flt || s.id === flt).forEach(s => {
+      const list = regsOf(s);
+      h += `<h2>${esc(slotLabel(s))} <span class="small">– ${list.length}/${s.cap} Familien · ${intSummary(list)}</span></h2><div class="table-wrap"><table class="t"><tr><th>Familienname</th><th>E-Mail</th><th>Besonderes Interesse</th><th>Status</th><th>Angemeldet</th><th></th></tr>`
+        + (list.map(r => `<tr><td><strong>${esc(r.childLast)}</strong>${r.note ? `<br><span class="small">${esc(r.note)}</span>` : ''}</td><td>${r.email ? esc(r.email) : '<span class="muted">–</span>'}</td><td>${esc(intList(r))}</td>`
+          + `<td>${r.verified ? '<span class="badge ok">bestätigt</span>' : '<span class="badge few">unbestätigt</span>'}${r.source === 'admin' ? ' <span class="badge muted">manuell</span>' : ''}</td><td class="small">${short(r.created)}</td>`
+          + `<td class="actions"><button class="btn btn-small btn-ghost" data-act="editreg" data-v="${r.id}">Bearbeiten</button><button class="btn btn-small btn-danger" data-act="quickremove" data-v="${r.id}">Entfernen</button></td></tr>`).join('') || '<tr><td colspan="6" class="muted">Keine Anmeldungen.</td></tr>') + '</table></div>';
+    });
+    break;
+  }
+  case 'reg': {
+    const r = reg(u.regId); if (!r) { u.ap = 'regs'; return renderAdmin(); }
+    h += `<p><a href="#" data-act="ap" data-v="regs">← zurück zur Liste</a></p><h1>${esc(child(r))}</h1><p>${esc(slotLabel(slot(r.slotId)))} · angemeldet ${fmtDT(r.created)}</p>`
+      + `<div class="grid2"><form data-form="a_regsave" class="card"><h2 style="margin-top:0">Daten ändern</h2><label class="field"><span>Familienname</span><input name="childLast" value="${esc(r.childLast)}" required></label>`
+      + `<label class="field"><span>E-Mail</span><input type="email" name="email" value="${esc(r.email)}"></label><div class="field"><span>Besonderes Interesse</span>${interestChecks(r.interests, false)}</div>`
+      + `<label class="field"><span>Interne Notiz</span><input name="note" value="${esc(r.note)}"></label><button class="btn">Speichern</button></form>`
+      + `<div><form data-form="a_move" class="card"><h2 style="margin-top:0">In anderen Slot verschieben</h2><label class="field"><span>Neuer Termin</span><select name="slot">${slots.map(s => `<option value="${s.id}"${s.id === r.slotId ? ' selected' : ''}>${esc(slotLabel(s))} – ${free(s)} frei</option>`).join('')}</select></label>`
+      + '<label class="check"><input type="checkbox" name="force" value="1"> <span>Auch wenn der Slot voll ist (überbuchen)</span></label><label class="check"><input type="checkbox" name="notify" value="1" checked> <span>Familie per E-Mail informieren</span></label><button class="btn">Verschieben</button></form>'
+      + '<form data-form="a_remove" class="card danger-zone"><h2 style="margin-top:0">Aus dem Slot entfernen</h2><label class="field"><span>Begründung für die E-Mail (optional)</span><textarea name="reason" style="min-height:60px"></textarea></label><label class="check"><input type="checkbox" name="notify" value="1" checked> <span>Familie per E-Mail informieren</span></label><button class="btn btn-danger">Entfernen</button></form></div></div>';
+    break;
+  }
+  case 'add':
+    h += '<h1>Familie manuell eintragen</h1><p>Zum Beispiel für Familien, die telefonisch anfragen. Die E-Mail-Adresse ist optional.</p><form data-form="a_add" class="card" style="max-width:720px">'
+      + `<label class="field"><span>Termin</span><select name="slot">${slots.map(s => `<option value="${s.id}">${esc(slotLabel(s))} – ${free(s)} frei</option>`).join('')}</select></label>`
+      + '<label class="field"><span>Familienname *</span><input name="childLast" required></label>'
+      + `<label class="field"><span>E-Mail (optional)</span><input type="email" name="email"></label><div class="field"><span>Besonderes Interesse</span>${interestChecks([], false)}</div>`
+      + '<label class="field"><span>Interne Notiz</span><input name="note" placeholder="z. B. telefonisch angemeldet"></label><label class="check"><input type="checkbox" name="force" value="1"> <span>Auch eintragen, wenn der Slot voll ist (überbuchen)</span></label><button class="btn">Eintragen</button></form>';
+    break;
+  case 'slots':
+    h += `<h1>Zeitslots – ${esc(ev.title)}</h1><p class="small">„Kapazität“ ist die maximale Zahl an <strong>Anmeldungen (Familien)</strong> pro Slot. Sie kann jederzeit erhöht oder verringert werden. Ein Ende ist optional – ohne Ende wird nur die Startzeit angezeigt.</p>`
+      + '<div class="table-wrap"><table class="t"><tr><th>Datum</th><th>Beginn</th><th>Ende (optional)</th><th>Bezeichnung</th><th>Kapazität</th><th>Belegt</th><th></th></tr>'
+      + slots.map(s => `<tr data-row="${s.id}"><td><input type="date" name="date" value="${s.date}"></td><td><input type="time" name="start" value="${s.start}" style="width:110px"></td><td><input type="time" name="end" value="${s.end}" style="width:110px"></td><td><input name="label" value="${esc(s.label)}" placeholder="z. B. Führung A"></td><td><input type="number" min="0" name="cap" value="${s.cap}" style="width:90px"></td>`
+        + `<td class="num">${regsOf(s).length}</td><td class="actions"><button class="btn btn-small" data-act="slotsave" data-v="${s.id}">Speichern</button><button class="btn btn-small btn-ghost" data-act="slotdel" data-v="${s.id}">Löschen</button></td></tr>`).join('') + '</table></div>'
+      + `<div class="grid2"><form data-form="a_add_slot" class="card"><h2 style="margin-top:0">Slot hinzufügen</h2><label class="field"><span>Datum</span><input type="date" name="date" value="${nextSat}" required></label>`
+      + '<div class="row"><label class="field"><span>Beginn</span><input type="time" name="start" value="11:45" required></label><label class="field"><span>Ende (optional)</span><input type="time" name="end"></label></div>'
+      + '<div class="row"><label class="field"><span>Kapazität</span><input type="number" name="cap" value="15" min="1"></label><label class="field"><span>Bezeichnung</span><input name="label"></label></div><button class="btn">Hinzufügen</button></form>'
+      + '<div class="card"><h2 style="margin-top:0">Tipp für die Vorführung</h2><p>Der 8:00-Uhr-Slot ist ausgebucht und in der Elternansicht nicht wählbar. Erhöhen Sie hier die Kapazität auf 16 – dann ist er sofort wieder buchbar.</p></div></div>';
+    break;
+  case 'event':
+    h += `<h1>Veranstaltung</h1><form data-form="a_event"><div class="card"><h2 style="margin-top:0">Allgemein</h2><label class="field"><span>Titel</span><input name="title" value="${esc(ev.title)}"></label>`
+      + `<label class="field"><span>Text oben auf der Anmeldeseite</span><textarea name="intro">${esc(ev.intro)}</textarea></label><label class="field"><span>Hinweise (nach der Anmeldung und in den E-Mails)</span><textarea name="info">${esc(ev.info)}</textarea></label>`
+      + `<label class="check"><input type="checkbox" name="active" value="1"${ev.active ? ' checked' : ''}> <span>Auf der öffentlichen Seite anzeigen (aktiv)</span></label></div>`
+      + `<div class="card"><h2 style="margin-top:0">Buchungszeitraum</h2><div class="row"><label class="field"><span>Buchbar ab</span><input type="datetime-local" name="openAt" value="${dtInput(ev.openAt)}"><small>Testen Sie: in die Zukunft setzen → Elternansicht zeigt „Anmeldung ab …“.</small></label>`
+      + `<label class="field"><span>Buchungsschluss</span><input type="datetime-local" name="closeAt" value="${dtInput(ev.closeAt)}"><small>Danach keine Online-Anmeldung, -Änderung oder -Stornierung mehr.</small></label></div></div>`
+      + `<div class="card"><h2 style="margin-top:0">Regeln</h2><div class="row"><label class="field"><span>Erinnerungsmail … Tage vorher (0 = aus)</span><input type="number" min="0" name="reminderDays" value="${ev.reminderDays}"></label><label class="field"><span>Daten löschen … Tage nach dem Termin</span><input type="number" min="0" name="deleteDays" value="${ev.deleteDays}"></label></div>`
+      + `<label class="check"><input type="checkbox" name="optin" value="1"${ev.optin ? ' checked' : ''}> <span>E-Mail-Adresse muss per Link bestätigt werden (schützt vor Fake-Anmeldungen)</span></label></div>`
+      + `<div class="card"><h2 style="margin-top:0">Schwerpunkte für „Besonderes Interesse“</h2><p class="small">Ein Schwerpunkt pro Zeile. Familien wählen bei der Anmeldung genau einen davon.</p><textarea name="interests" style="min-height:130px">${esc(ev.interests.join('\n'))}</textarea></div>`
+      + '<button class="btn btn-big">Speichern</button></form>'
+      + `<div class="grid2" style="margin-top:18px"><div class="card"><h2 style="margin-top:0">Nächstes Jahr: Kopie anlegen</h2><p>Übernimmt Texte, Schwerpunkte, Einstellungen und alle Zeitslots – verschoben auf das neue Datum. Anmeldungen werden nicht übernommen.</p><button class="btn btn-ghost" data-act="copyyear">Für nächstes Jahr kopieren (Demo)</button></div>`
+      + `<div class="card danger-zone"><h2 style="margin-top:0">Jahrgang abschließen</h2><p>Löscht alle ${S.regs.length} Anmeldungen mit Namen und E-Mail-Adressen (Datenschutz). Passiert sonst automatisch ${ev.deleteDays} Tage nach dem Termin.</p><button class="btn btn-danger" data-act="purge">Daten jetzt löschen</button></div></div>`;
+    break;
+  case 'mail':
+    h += '<h1>Rundmail</h1><p>Zum Beispiel bei kurzfristigen Änderungen (anderer Treffpunkt, verschobener Beginn …).</p><form data-form="a_mail" class="card" style="max-width:820px">'
+      + `<label class="field"><span>Empfänger</span><select name="target"><option value="all">Alle angemeldeten Familien (${S.regs.filter(r => r.email && r.verified).length})</option>${slots.map(s => `<option value="s${s.id}">Slot ${esc(slotLabel(s))}</option>`).join('')}${ev.interests.map(i => `<option value="i${esc(i)}">Alle mit Interesse „${esc(i)}“</option>`).join('')}</select></label>`
+      + `<label class="field"><span>Betreff</span><input name="subject" value="${esc(ev.title)}: Wichtige Information" required></label>`
+      + `<label class="field"><span>Text</span><textarea name="body" style="min-height:200px" required>Guten Tag,\n\nbitte beachten Sie: Der Treffpunkt ist wegen Bauarbeiten am Seiteneingang (Parkplatz).\n\nIhr Termin: {termin}\nFamilie: {familie}\n\nMit freundlichen Grüßen\n${SCHOOL}</textarea><small>Platzhalter: {familie} {termin}. Jede Familie erhält eine eigene E-Mail.</small></label><button class="btn">Senden</button></form>`;
+    break;
+  case 'log':
+    h += '<h1>Protokoll</h1><div class="table-wrap"><table class="t">' + S.activity.map(a => `<tr><td class="small" style="white-space:nowrap">${short(a.t)}</td><td>${esc(a.msg)}</td></tr>`).join('') + '</table></div>';
+    break;
+  case 'settings':
+    h += `<h1>Einstellungen</h1><form data-form="a_settings" class="card"><h2 style="margin-top:0">Aussehen</h2><div class="row"><label class="field field-small"><span>Hauptfarbe</span><input type="color" name="c1" value="${getComputedStyle(document.documentElement).getPropertyValue('--primary').trim() || '#1f4e79'}"></label></div>`
+      + `<h2>Benachrichtigung an die Schule</h2><div class="row"><label class="field"><span>Benachrichtigung</span><select name="notify"><option value="off"${S.notify === 'off' ? ' selected' : ''}>aus</option><option value="instant"${S.notify === 'instant' ? ' selected' : ''}>bei jeder Anmeldung/Stornierung</option><option value="daily"${S.notify === 'daily' ? ' selected' : ''}>tägliche Zusammenfassung</option></select></label><label class="field"><span>an</span><input name="notifyEmail" value="${esc(S.notifyEmail)}"></label></div><button class="btn">Speichern</button></form>`
+      + '<div class="grid2"><div class="card"><h2 style="margin-top:0">Automatische Aufgaben</h2><p class="small">Laufen im echten Tool automatisch: Erinnerungsmails, Verfall unbestätigter Anmeldungen, tägliche Zusammenfassung, Datenlöschung.</p><button class="btn btn-ghost" data-act="reminders">Erinnerungsmails jetzt senden (Demo)</button></div>'
+      + '<div class="card"><h2 style="margin-top:0">Benutzer</h2><p><strong>admin</strong> – Admin (alle Rechte)<br><strong>sekretariat</strong> – Lesezugriff (Listen, Export, Druck)</p><p class="small">Passwörter werden verschlüsselt gespeichert, nach 8 Fehlversuchen 15 Min. Sperre.</p></div></div>';
+    break;
+  }
+  return h + '</div>';
+}
+
+/* --------------------------------------------------------------- Main */
+function render() {
+  const u = S.ui, unread = S.mails.filter(m => !m.read).length;
+  document.querySelectorAll('.demotabs button').forEach(b => b.classList.toggle('on', b.dataset.v === u.tab));
+  $('#mailcount').textContent = unread || '';
+  $('#mailcount').style.display = unread ? '' : 'none';
+  const app = $('#app');
+  app.className = u.tab === 'admin' ? 'admin-shell' : 'public-shell';
+  app.innerHTML = u.tab === 'public' ? `<main class="wrap">${renderPublic()}</main>` : u.tab === 'mail' ? `<main class="wrap">${renderMail()}</main>` : renderAdmin();
+  u.errors = [];
+}
+const aflash = (t, m) => S.ui.aflash.push([t, m]);
+
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-act]'); if (!el) return;
+  e.preventDefault();
+  const u = S.ui, v = el.dataset.v;
+  switch (el.dataset.act) {
+  case 'tab': u.tab = v; u.msg = null; if (v === 'mail') u.mailOpen = S.lastParentMail || null; break;
+  case 'reset': if (confirm('Demo auf die Beispieldaten zurücksetzen?')) seed(); break;
+  case 'pv': u.pv = v; u.msg = null; u.form = null; break;
+  case 'openmail': u.mailOpen = +v; break;
+  case 'maillink': {
+    const m = S.mails.find(x => x.id === +v); const r = S.regs.find(x => x.token === m.link.token);
+    u.tab = 'public'; u.pv = 'manage'; u.token = m.link.token; u.msg = null;
+    if (m.link.type === 'confirm' && r && !r.verified) { r.verified = true; mailConfirm(r); u.msg = 'Vielen Dank! Ihre E-Mail-Adresse ist bestätigt und die Anmeldung damit gültig. Eine Bestätigung ist unterwegs.'; }
+    break;
+  }
+  case 'ap': u.ap = v; if (v === 'regs') u.slotFilter = 0; break;
+  case 'regs': u.ap = 'regs'; u.slotFilter = +v; break;
+  case 'editreg': u.ap = 'reg'; u.regId = +v; break;
+  case 'quickremove': { const r = reg(v); if (confirm(`Anmeldung von ${child(r)} entfernen? Die Familie wird per E-Mail informiert.`)) { cancelReg(r, 'admin', true); aflash('success', `Anmeldung von ${child(r)} entfernt.`); } break; }
+  case 'logout': u.logged = false; break;
+  case 'slotsave': {
+    const row = el.closest('tr'), s = slot(v), g = n => row.querySelector(`[name=${n}]`).value;
+    Object.assign(s, { date: g('date'), start: g('start'), end: g('end'), label: g('label'), cap: Math.max(0, +g('cap')) });
+    const over = s.cap < regsOf(s).length;
+    aflash(over ? 'warning' : 'success', 'Zeitslot gespeichert.' + (over ? ` Hinweis: Es sind bereits ${regsOf(s).length} Familien angemeldet – diese Anmeldungen bleiben bestehen, neue werden nicht angenommen.` : ''));
+    break;
+  }
+  case 'slotdel': {
+    const n = S.regs.filter(r => r.slotId === +v).length;
+    if (n) aflash('error', `Dieser Zeitslot hat noch ${n} Anmeldung(en). Bitte zuerst verschieben oder entfernen.`);
+    else { S.slots = S.slots.filter(s => s.id !== +v); aflash('success', 'Zeitslot gelöscht.'); }
+    break;
+  }
+  case 'csv': {
+    const rows = [['Datum', 'Beginn', 'Familienname', 'E-Mail', 'Schwerpunkt', 'Status', 'Notiz']];
+    sortedSlots().forEach(s => regsOf(s).forEach(r => rows.push([fmtDate(s.date, false), s.start, r.childLast, r.email, r.interests[0] || '', r.verified ? 'bestätigt' : 'unbestätigt', r.note])));
+    const csv = '﻿' + rows.map(r => r.map(c => `"${String(c ?? '').replace(/"/g, '""')}"`).join(';')).join('\r\n');
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = 'anmeldungen-demo.csv'; a.click();
+    return;
+  }
+  case 'print': {
+    const html = sortedSlots().filter(s => !+v || s.id === +v).map(s => `<section style="page-break-after:always"><h2>${esc(S.ev.title)} – ${esc(slotLabel(s))}</h2><p>${regsOf(s).length} Familien · ${intSummary(regsOf(s))}</p><table class="t"><tr><th>✓</th><th>Familienname</th><th>Besonderes Interesse</th><th>Notiz</th></tr>`
+      + regsOf(s).sort((a, b) => a.childLast.localeCompare(b.childLast)).map(r => `<tr><td>☐</td><td>${esc(r.childLast)}</td><td>${esc(intList(r))}</td><td>${esc(r.note)}</td></tr>`).join('') + '</table></section>').join('');
+    const w = window.open('', '_blank');
+    if (!w) { window.alert('Bitte Pop-ups erlauben, um die Druckliste zu öffnen.'); return; }
+    w.document.write(`<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><title>Druckliste</title><style>${document.getElementById('appcss').textContent}</style></head><body style="padding:20px">${html}<script>setTimeout(()=>print(),300)<\/script></body></html>`);
+    w.document.close();
+    return;
+  }
+  case 'reminders': {
+    let n = 0;
+    S.regs.filter(r => r.verified && r.email).forEach(r => { n++; mail(r.email, `Erinnerung: ${S.ev.title} – ${fmtDate(slot(r.slotId).date, false)}`, hello + `wir möchten Sie an Ihren Termin beim „${S.ev.title}“ erinnern:\n\n${details(r)}${hint()}\n\nFalls Sie den Termin nicht wahrnehmen können, stornieren Sie ihn bitte kurz über diesen Link – so wird der Platz für andere Familien frei:\n[LINK]` + sig, { type: 'manage', token: r.token }); });
+    aflash('success', `${n} Erinnerungsmails versendet (siehe Postfach).`);
+    break;
+  }
+  case 'copyyear': aflash('success', `Im echten Tool wird jetzt „Tag der offenen Tür ${+nextSat.slice(0, 4) + 1}“ mit allen ${S.slots.length} Zeitslots angelegt – Datum um ein Jahr verschoben, ohne Anmeldungen. Danach prüfen und aktivieren.`); break;
+  case 'purge':
+    if (prompt('Zur Bestätigung LÖSCHEN eintippen:') === 'LÖSCHEN') { const n = S.regs.length; S.regs = []; S.activity = []; log(`Personenbezogene Daten gelöscht (${n} Anmeldungen).`); aflash('success', `Jahrgang abgeschlossen: ${n} Anmeldungen gelöscht. Die Zeitslots bleiben als Vorlage erhalten.`); }
+    break;
+  }
+  render();
+});
+
+document.addEventListener('change', e => {
+  if (e.target.dataset.change === 'slotFilter') { S.ui.slotFilter = +e.target.value; render(); }
+});
+
+document.addEventListener('submit', e => {
+  const f = e.target.closest('[data-form]'); if (!f) return;
+  e.preventDefault();
+  const fd = new FormData(f), d = Object.fromEntries(fd), ints = fd.getAll('int'), u = S.ui, ev = S.ev;
+  const r = u.token ? S.regs.find(x => x.token === u.token) : null;
+  switch (f.dataset.form) {
+  case 'register': {
+    u.form = { ...d, int: ints };
+    if (state() !== 'open') { u.errors = ['Die Anmeldung ist derzeit nicht möglich.']; break; }
+    const email = d.email.trim().toLowerCase();
+    const res = createReg(+d.slot, { childLast: d.childLast.trim(), email, interests: ints });
+    if (res.error) u.errors = [res.error];
+    else { u.last = res.reg.id; u.pv = 'success'; u.form = null; }
+    window.scrollTo(0, 0);
+    break;
+  }
+  case 'resend': {
+    const list = S.regs.filter(x => x.email && x.email === d.email.trim().toLowerCase());
+    list.forEach(x => mail(x.email, 'Ihre Anmeldung: ' + ev.title, hello + `Sie haben den Link zu Ihrer Anmeldung angefordert.\n\n${details(x)}\n\nHier können Sie die Anmeldung ansehen, ändern oder stornieren:\n[LINK]` + sig, { type: x.verified ? 'manage' : 'confirm', token: x.token }));
+    u.msg = 'Falls unter dieser Adresse eine Anmeldung besteht, haben wir Ihnen soeben eine E-Mail mit dem Link geschickt.';
+    break;
+  }
+  case 'm_change': { const err = changeSlot(r, +d.slot); if (err) u.errors = [err]; else u.msg = 'Der Termin wurde geändert. Sie erhalten eine Bestätigung per E-Mail.'; window.scrollTo(0, 0); break; }
+  case 'm_interests': r.interests = ints; log(`Interessen geändert: ${child(r)} → ${intList(r)}`); u.msg = 'Ihre Angaben wurden gespeichert.'; window.scrollTo(0, 0); break;
+  case 'm_cancel': cancelReg(r, 'user'); u.msg = 'cancelled'; window.scrollTo(0, 0); break;
+  case 'login': if (d.pw === 'demo') { u.logged = true; u.ap = 'home'; } else u.errors = ['Benutzername oder Passwort falsch. (Demo-Passwort: demo)']; break;
+  case 'a_regsave': { const x = reg(u.regId); Object.assign(x, { childLast: d.childLast, email: d.email, interests: ints, note: d.note }); aflash('success', 'Änderungen gespeichert.'); break; }
+  case 'a_move': { const x = reg(u.regId); const err = changeSlot(x, +d.slot, { admin: true, force: d.force === '1', silent: d.notify !== '1' }); aflash(err ? 'error' : 'success', err || 'Anmeldung verschoben.' + (d.notify === '1' && x.email ? ' Die Familie wurde per E-Mail informiert.' : '')); break; }
+  case 'a_remove': { const x = reg(u.regId); cancelReg(x, 'admin', d.notify === '1', (d.reason || '').trim()); aflash('success', `Anmeldung von ${child(x)} entfernt.`); u.ap = 'regs'; break; }
+  case 'a_add': {
+    const res = createReg(+d.slot, { childLast: d.childLast.trim(), email: (d.email || '').trim().toLowerCase(), interests: ints, note: d.note }, { source: 'admin', verified: true, force: d.force === '1' });
+    if (res.error) aflash('error', res.error);
+    else { aflash('success', 'Anmeldung eingetragen.'); u.ap = 'regs'; u.slotFilter = +d.slot; }
+    break;
+  }
+  case 'a_add_slot':
+    S.slots.push({ id: ++S.sid, date: d.date, start: d.start, end: d.end || '', cap: Math.max(1, +d.cap), label: d.label });
+    aflash('success', 'Zeitslot angelegt.');
+    break;
+  case 'a_event':
+    Object.assign(ev, { title: d.title, intro: d.intro, info: d.info, active: d.active === '1', openAt: d.openAt ? new Date(d.openAt).getTime() : null, closeAt: d.closeAt ? new Date(d.closeAt).getTime() : null,
+      reminderDays: +d.reminderDays, deleteDays: +d.deleteDays, optin: d.optin === '1', interests: d.interests.split('\n').map(x => x.trim()).filter(Boolean) });
+    aflash('success', 'Veranstaltung gespeichert. Schauen Sie sich die Änderungen in der Elternansicht an.');
+    break;
+  case 'a_mail': {
+    let list = S.regs.filter(x => x.email && x.verified);
+    if (d.target.startsWith('s')) list = list.filter(x => x.slotId === +d.target.slice(1));
+    else if (d.target.startsWith('i')) list = list.filter(x => x.interests.includes(d.target.slice(1)));
+    list.forEach(x => mail(x.email, d.subject, d.body.replace(/\{familie\}/g, x.childLast).replace(/\{termin\}/g, slotLabel(slot(x.slotId)))));
+    log(`Rundmail „${d.subject}“ an ${list.length} Empfänger`);
+    aflash('success', `Rundmail an ${list.length} Empfänger versendet (siehe Postfach).`);
+    break;
+  }
+  case 'a_settings':
+    document.documentElement.style.setProperty('--primary', d.c1);
+    S.notify = d.notify; S.notifyEmail = d.notifyEmail;
+    aflash('success', 'Einstellungen gespeichert.');
+    break;
+  }
+  render();
+});
+
+seed();
+render();
+
+</script>
+</body></html>
