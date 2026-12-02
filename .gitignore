@@ -5,3 +5,4 @@ dist/
 firebase-debug.log*
 firestore-debug.log*
 dienstkonto*.json
+.lokal/
