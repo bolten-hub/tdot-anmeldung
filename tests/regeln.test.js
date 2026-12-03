@@ -45,7 +45,8 @@ const familie = (uid) => env.authenticatedContext(uid, { firebase: { sign_in_pro
 const gast = () => env.unauthenticatedContext().firestore();
 const admin = () => env.authenticatedContext('chefin').firestore();
 const viewer = () => env.authenticatedContext('sekretariat').firestore();
-const daten = (slotId = 's1', extra = {}) => ({ slotId, familie: 'Becker', schwerpunkt: 'MINT', email: '', ...extra });
+let zaehler = 0;
+const daten = (slotId = 's1', extra = {}) => ({ slotId, familie: 'Becker', schwerpunkt: 'MINT', email: `familie${(zaehler += 1)}@example.de`, ...extra });
 
 async function slot(id) {
   let s;
@@ -234,6 +235,70 @@ describe('Ändern und Stornieren', () => {
     await assertFails(setDoc(doc(familie('f1'), 'protokoll', 'beliebig'), {
       zeit: serverTimestamp(), art: 'storno', code, familie: 'Spam', text: 'Spam', von: 'familie',
     }));
+  });
+});
+
+describe('E-Mail-Adresse', () => {
+  beforeEach(() => grunddaten());
+
+  test('Ohne E-Mail-Adresse keine Anmeldung', async () => {
+    await assert.rejects(anmelden(familie('f1'), 'f1', daten('s1', { email: '' })), /E-Mail/);
+  });
+
+  test('Je E-Mail-Adresse nur eine Anmeldung, Hinweis beim zweiten Versuch', async () => {
+    await anmelden(familie('f1'), 'f1', daten('s1', { email: 'Becker@Example.de ' }));
+    await assert.rejects(anmelden(familie('f2'), 'f2', daten('s2', { email: 'becker@example.de' })), /bereits eine Anmeldung/);
+    assert.equal((await slot('s2')).belegt, 0);
+  });
+
+  test('Der Code der fremden Anmeldung ist nicht lesbar', async () => {
+    await anmelden(familie('f1'), 'f1', daten('s1', { email: 'a@b.de' }));
+    await assertFails(getDoc(doc(familie('f2'), 'emails', 'a@b.de')));
+    await assertSucceeds(getDoc(doc(familie('f2'), 'emails', 'frei@b.de')));
+    await assertSucceeds(getDoc(doc(viewer(), 'emails', 'a@b.de')));
+  });
+
+  test('Nach Stornierung ist die Adresse wieder frei', async () => {
+    const code = await anmelden(familie('f1'), 'f1', daten('s1', { email: 'a@b.de' }));
+    await stornieren(familie('f1'), code);
+    await anmelden(familie('f2'), 'f2', daten('s1', { email: 'a@b.de' }));
+    assert.equal((await slot('s1')).belegt, 1);
+  });
+
+  test('Stornieren ohne die Adresse freizugeben wird abgelehnt', async () => {
+    const code = await anmelden(familie('f1'), 'f1', daten('s1', { email: 'a@b.de' }));
+    const db = familie('f1');
+    const b = writeBatch(db);
+    b.delete(doc(db, 'anmeldungen', code));
+    b.update(doc(db, 'slots', 's1'), { belegt: 0, letzte: code });
+    await assertFails(b.commit());
+  });
+
+  test('Gleichzeitig zweimal dieselbe Adresse: nur eine Anmeldung', async () => {
+    const erg = await Promise.allSettled([1, 2, 3].map((i) => anmelden(familie(`d${i}`), `d${i}`, daten('s1', { email: 'doppelt@b.de' }))));
+    assert.equal(erg.filter((e) => e.status === 'fulfilled').length, 1);
+    assert.equal((await slot('s1')).belegt, 1);
+  });
+});
+
+describe('Fehler aus der Prüfung vom 03.12.', () => {
+  beforeEach(() => grunddaten());
+
+  test('Umbuchen klappt, auch wenn der Schwerpunkt umbenannt wurde', async () => {
+    const code = await anmelden(familie('f1'), 'f1', daten('s1', { schwerpunkt: 'MINT' }));
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await updateDoc(doc(ctx.firestore(), 'oeffentlich', 'veranstaltung'), { schwerpunkte: ['Naturwissenschaften', 'Sport'] });
+    });
+    await umbuchen(familie('f1'), code, 's2');
+    assert.equal((await slot('s2')).belegt, 1);
+    // auf einen nicht vorhandenen Schwerpunkt wechseln geht weiterhin nicht
+    await assertFails(schwerpunktAendern(familie('f1'), code, 'Kochen'));
+  });
+
+  test('Belegter Slot kann auch vom Admin nicht gelöscht werden, leerer schon', async () => {
+    await anmelden(familie('f1'), 'f1', daten('s1'));
+    await assertFails(deleteDoc(doc(admin(), 'slots', 's1')));
+    await assertSucceeds(deleteDoc(doc(admin(), 'slots', 's2')));
   });
 });
 

@@ -9,6 +9,7 @@ rules_version = '2';
 //   slots/{id}                 Zeitslots mit Kapazität und Zähler "belegt", für alle lesbar (keine Namen)
 //   anmeldungen/{code}         eine Anmeldung; die Dokument-ID ist der geheime Code der Familie
 //   geraete/{uid}              merkt sich je Gerät (anonymes Konto) die eine aktive Anmeldung
+//   emails/{email}             je E-Mail-Adresse höchstens eine aktive Anmeldung
 //   protokoll/{id}             Aktivitäten
 //   notizen/{code}             interne Notizen der Schule zu einer Anmeldung
 //   rollen/{uid}               admin oder viewer
@@ -57,9 +58,11 @@ service cloud.firestore {
     function textOk(wert, min, max) {
       return wert is string && wert.size() >= min && wert.size() <= max;
     }
+    // Pflicht-E-Mail der Familien: klein geschrieben, ohne Schrägstrich (wird als Dokument-ID benutzt)
     function emailOk(wert) {
-      return wert is string && wert.size() <= 254
-        && (wert.size() == 0 || wert.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$'));
+      return wert is string && wert.size() >= 5 && wert.size() <= 254
+        && wert == wert.lower()
+        && wert.matches('^[^@\\s/]+@[^@\\s/]+\\.[^@\\s/]+$');
     }
     // Zähler des Slots steigt in diesem Schreibvorgang um genau 1 und bleibt in der Kapazität
     function slotPlusEins(slotId, code) {
@@ -85,7 +88,9 @@ service cloud.firestore {
     // ---------- Zeitslots ----------
     match /slots/{slotId} {
       allow read: if true;
-      allow create, delete: if istAdmin();
+      allow create: if istAdmin();
+      // nur leere Slots löschen – auch wenn gerade jemand bucht
+      allow delete: if istAdmin() && resource.data.belegt == 0;
       allow update: if istAdmin() || (eingeloggt() && zaehlerAenderungOk(slotId));
 
       // Familien dürfen nur "belegt" (±1) und "letzte" ändern, und nur passend zu ihrer Anmeldung
@@ -139,7 +144,9 @@ service cloud.firestore {
           && buchungOffen()
           && slotPlusEins(d.slotId, code)
           // je Gerät nur eine aktive Anmeldung (siehe geraete)
-          && getAfter(pfad('geraete', request.auth.uid)).data.code == code;
+          && getAfter(pfad('geraete', request.auth.uid)).data.code == code
+          // je E-Mail-Adresse nur eine aktive Anmeldung (siehe emails)
+          && getAfter(pfad('emails', d.email)).data.code == code;
       }
 
       function aenderungOk(code) {
@@ -147,7 +154,8 @@ service cloud.firestore {
         let alt = resource.data;
         return neu.diff(alt).affectedKeys().hasOnly(['slotId', 'schwerpunkt', 'geaendert'])
           && neu.geaendert == request.time
-          && neu.schwerpunkt in veranstaltung().schwerpunkte
+          // Schwerpunkt nur prüfen, wenn er geändert wird (sonst scheitert Umbuchen nach Umbenennung)
+          && (neu.schwerpunkt == alt.schwerpunkt || neu.schwerpunkt in veranstaltung().schwerpunkte)
           && buchungOffen()
           && (neu.slotId == alt.slotId
               || (neu.slotId is string
@@ -156,7 +164,10 @@ service cloud.firestore {
       }
 
       function stornoOk(code) {
-        return buchungOffen() && slotMinusEins(resource.data.slotId, code);
+        let email = resource.data.email;
+        return buchungOffen() && slotMinusEins(resource.data.slotId, code)
+          // die E-Mail-Adresse wird im selben Schritt wieder frei
+          && (email == '' || !existsAfter(pfad('emails', email)));
       }
     }
 
@@ -174,6 +185,28 @@ service cloud.firestore {
         return d.keys().hasOnly(['code']) && gueltigerCode(d.code)
           && existsAfter(pfad('anmeldungen', d.code))
           && !exists(pfad('anmeldungen', d.code));
+      }
+    }
+
+    // ---------- E-Mail-Adresse -> aktive Anmeldung ----------
+    // Lesen geht nur, wenn es das Dokument NICHT gibt. So erfährt man "Adresse ist schon angemeldet",
+    // aber nie den Code der anderen Anmeldung.
+    match /emails/{email} {
+      allow get: if istTeam() || (eingeloggt() && resource == null);
+      allow list: if istTeam();
+      allow create: if istAdmin() || (eingeloggt() && emailEintragOk(email, request.resource.data));
+      allow update: if istAdmin() || (eingeloggt() && emailEintragOk(email, request.resource.data)
+        && !exists(pfad('anmeldungen', resource.data.code)));
+      // Familien: nur zusammen mit der Stornierung der zugehörigen Anmeldung
+      allow delete: if istAdmin() || (eingeloggt() && resource != null
+        && exists(pfad('anmeldungen', resource.data.code))
+        && !existsAfter(pfad('anmeldungen', resource.data.code)));
+
+      function emailEintragOk(email, d) {
+        let anm = pfad('anmeldungen', d.code);
+        return d.keys().hasOnly(['code']) && gueltigerCode(d.code)
+          && existsAfter(anm) && !exists(anm)
+          && getAfter(anm).data.email == email;
       }
     }
 

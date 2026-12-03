@@ -32,6 +32,12 @@ async function mitWiederholung(aktion, versuche = 8) {
   }
 }
 
+// E-Mail-Adresse: Pflicht, klein geschrieben, ohne Schrägstrich (wird als Dokument-ID benutzt)
+export const emailNormal = (e) => String(e || '').trim().toLowerCase();
+export const emailGueltig = (e) => e.length >= 5 && e.length <= 254 && /^[^@\s/]+@[^@\s/]+\.[^@\s/]+$/.test(e);
+
+export const EMAIL_VERGEBEN = 'Mit dieser E-Mail-Adresse wurde bereits eine Anmeldung vorgenommen. Sie können sie über „Bereits angemeldet? Termin ändern oder stornieren“ mit Ihrem Code ansehen und ändern.';
+
 export function codeAnzeigen(code) {
   return String(code || '').replace(/(.{4})(?=.)/g, '$1-');
 }
@@ -74,9 +80,9 @@ export function fehlerText(e) {
  */
 export async function anmelden(db, uid, daten, slotText = '') {
   const familie = String(daten.familie || '').trim().replace(/\s+/g, ' ');
-  const email = String(daten.email || '').trim().toLowerCase();
+  const email = emailNormal(daten.email);
   if (familie.length < 2 || familie.length > 60) throw new BuchungsFehler('eingabe', 'Bitte geben Sie den Familiennamen an (2 bis 60 Zeichen).');
-  if (email.length > 254 || (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email))) throw new BuchungsFehler('eingabe', 'Bitte prüfen Sie die E-Mail-Adresse.');
+  if (!emailGueltig(email)) throw new BuchungsFehler('eingabe', 'Bitte geben Sie eine gültige E-Mail-Adresse an.');
   if (!daten.schwerpunkt) throw new BuchungsFehler('eingabe', 'Bitte wählen Sie einen Schwerpunkt.');
   if (!daten.slotId) throw new BuchungsFehler('eingabe', 'Bitte wählen Sie einen Termin.');
 
@@ -84,10 +90,19 @@ export async function anmelden(db, uid, daten, slotText = '') {
   const slotRef = doc(db, 'slots', daten.slotId);
   const anmRef = doc(db, 'anmeldungen', code);
   const geraetRef = doc(db, 'geraete', uid);
+  const emailRef = doc(db, 'emails', email);
 
   await mitWiederholung(() => runTransaction(db, async (tx) => {
     const slot = await tx.get(slotRef);
     if (!slot.exists()) throw new BuchungsFehler('eingabe', 'Bitte wählen Sie einen Termin.');
+    // Gibt es zu dieser Adresse schon eine Anmeldung? Die Regeln erlauben das Lesen nur,
+    // wenn es KEINE gibt – eine Ablehnung heißt also "schon angemeldet".
+    try {
+      await tx.get(emailRef);
+    } catch (e) {
+      if (e?.code === 'permission-denied') throw new BuchungsFehler('email', EMAIL_VERGEBEN);
+      throw e;
+    }
     const geraet = await tx.get(geraetRef);
     if (geraet.exists()) {
       const alt = await tx.get(doc(db, 'anmeldungen', geraet.data().code));
@@ -104,6 +119,7 @@ export async function anmelden(db, uid, daten, slotText = '') {
     });
     tx.update(slotRef, { belegt: slot.data().belegt + 1, letzte: code });
     tx.set(geraetRef, { code });
+    tx.set(emailRef, { code });
     tx.set(doc(db, 'protokoll', `${code}-anmeldung`), {
       zeit: serverTimestamp(), art: 'anmeldung', code, familie, text: slotText, von: 'familie',
     });
@@ -160,6 +176,7 @@ export async function stornieren(db, code, slotText = '') {
     const slotRef = doc(db, 'slots', a.slotId);
     const slot = await tx.get(slotRef);
     tx.delete(anmRef);
+    if (a.email) tx.delete(doc(db, 'emails', a.email));
     if (slot.exists()) tx.update(slotRef, { belegt: slot.data().belegt - 1, letzte: code });
     tx.set(doc(db, 'protokoll', `${code}-storno`), {
       zeit: serverTimestamp(), art: 'storno', code, familie: a.familie, text: slotText, von: 'familie',
