@@ -10,10 +10,10 @@ Die Vorlage für Aussehen, Texte und Abläufe ist die von der Schulleitung freig
 
 ## So funktioniert es
 
-1. Familien wählen einen Termin und geben **Familienname**, **einen Schwerpunkt** und freiwillig eine **E-Mail-Adresse** an.
+1. Familien wählen einen Termin und geben **Familienname**, **E-Mail-Adresse** (Pflicht) und **einen Schwerpunkt** an. Je E-Mail-Adresse ist nur **eine** Anmeldung möglich; beim zweiten Versuch erscheint der Hinweis, dass mit dieser Adresse schon angemeldet wurde.
 2. Nach dem Absenden erscheint ein **persönlicher Code** (z. B. `K7M4-Q9XT-2HPA`). Den notieren, fotografieren oder drucken die Familien. Ein Knopf trägt den Termin samt Code und Erinnerung (1 Tag vorher) in den Kalender ein.
 3. Mit dem Code können Familien die Anmeldung **ansehen, umbuchen, den Schwerpunkt ändern oder stornieren** – bis zum Buchungsschluss.
-4. Wer den Code verloren hat, meldet sich im Sekretariat. Dort findet man die Anmeldung im Admin-Bereich über den Namen.
+4. Wer den Code verloren hat, meldet sich im Sekretariat. Dort findet man die Anmeldung im Admin-Bereich über den Namen. Die Telefonnummer des Sekretariats lässt sich unter „Veranstaltung“ eintragen; sie erscheint dann bei Fehlermeldungen und beim Hinweis „Code vergessen“.
 
 Das Tool verschickt **keine E-Mails**. Für kurzfristige Informationen gibt es im Admin-Bereich die Seite
 „E-Mail-Adressen“: Adressen kopieren und aus dem Schulpostfach im **BCC** verschicken.
@@ -35,7 +35,9 @@ Alles läuft im **kostenlosen Spark-Tarif** von Firebase. Es gibt keine Cloud Fu
 - Eine Anmeldung kann man nur mit ihrem Code lesen oder ändern. Der Code hat 12 zufällige Zeichen (über 10<sup>18</sup> Möglichkeiten) und lässt sich nicht erraten.
 - Eine Liste aller Anmeldungen sehen nur angemeldete Konten mit der Rolle `admin` oder `viewer`.
 - **Keine Überbuchung:** Eine Anmeldung darf nur zusammen mit dem Platzzähler des Slots geschrieben werden, und der Zähler darf nie über die Kapazität steigen. Das prüft Firebase bei jedem Schreibvorgang selbst, auch wenn viele Familien gleichzeitig buchen.
-- Je Gerät ist nur eine aktive Anmeldung möglich (Bremse gegen Massen-Anmeldungen). Fake-Anmeldungen kann der Admin entfernen.
+- Je Gerät und je E-Mail-Adresse ist nur eine aktive Anmeldung möglich (Bremse gegen Massen-Anmeldungen). Wer eine Adresse eingibt, erfährt nur, ob sie schon benutzt wurde, nie den Code der anderen Anmeldung. Fake-Anmeldungen kann der Admin entfernen.
+- Zeitslots mit Anmeldungen lassen sich nicht löschen. Die Kapazität kann jederzeit geändert werden, aber nicht unter die Zahl der schon angemeldeten Familien.
+- Der CSV-Export entschärft Zellen, die Excel sonst als Formel ausführen würde.
 - Vor „buchbar ab“ und nach dem Buchungsschluss lehnen die Regeln jede Anmeldung, Änderung und Stornierung durch Familien ab.
 
 **Rollen** stehen in der Firestore-Sammlung `rollen` (Dokument-ID = UID des Kontos, Feld `rolle` = `admin` oder `viewer`).
@@ -43,7 +45,7 @@ Alles läuft im **kostenlosen Spark-Tarif** von Firebase. Es gibt keine Cloud Fu
 | Rolle | darf |
 |---|---|
 | `admin` | alles |
-| `viewer` (z. B. Sekretariat) | Übersicht, Listen, Suche, CSV-Export, Druckliste, Protokoll |
+| `viewer` (z. B. Sekretariat) | Übersicht, Listen, Suche, Auswertung, CSV-Export, Druckliste, Protokoll |
 
 ## Einrichtung (einmalig)
 
@@ -82,11 +84,13 @@ Eigene Adresse wie `anmeldung.norbert-gymnasium.de`: beim Webhoster einen CNAME-
 ## Jährlicher Ablauf
 
 1. **Veranstaltung** (Admin): Titel, Texte, „buchbar ab“, Buchungsschluss, Schwerpunkte prüfen, **aktiv** anhaken, speichern.
-2. **Zeitslots**: Datum, Uhrzeiten und Kapazität prüfen (Kapazität = Zahl der Familien pro Slot).
+2. **Zeitslots**: Beim ersten Mal „Schnellstart“: drei Slots um 08:00, 09:15 und 10:30 Uhr mit je **100 Plätzen**. Die Zahl der Plätze kann jederzeit geändert werden (Kapazität = Zahl der Familien pro Slot).
 3. Link auf der Homepage veröffentlichen (siehe unten).
-4. Während der Anmeldung: Übersicht ansehen, telefonische Anmeldungen über „Familie manuell eintragen“ (der Code wird angezeigt und kann am Telefon genannt werden).
+4. Während der Anmeldung: Übersicht und **Auswertung** ansehen (Anmeldungen pro Tag und Woche, kumulierter Verlauf, Schwerpunkte je Slot), telefonische Anmeldungen über „Familie manuell eintragen“ (der Code wird angezeigt und kann am Telefon genannt werden; E-Mail-Adresse dort freiwillig).
 5. Kurz vorher: **Druckliste** je Slot mit Abhakspalte, ggf. **CSV-Export** für Excel.
-6. Danach: **Jahrgang abschließen** (Veranstaltung → „Daten jetzt löschen“). Sonst löscht die tägliche Action alles automatisch X Tage nach dem letzten Termin (Standard 28).
+6. Danach: **Jahrgang abschließen** (Veranstaltung → „Daten jetzt löschen“). Vor dem letzten Termin verlangt das Tool eine zusätzliche Bestätigung. Sonst löscht die tägliche Action alles automatisch X Tage nach dem letzten Termin (Standard 28).
+
+**Wichtig zur automatischen Löschung:** GitHub schaltet zeitgesteuerte Actions ab, wenn im Repository 60 Tage lang nichts geändert wurde. Deshalb kurz vor dem Tag der offenen Tür unter Actions → „Firebase (Regeln und Löschung)“ prüfen, ob der Workflow aktiv ist (sonst „Enable workflow“), und ihn einmal mit `loeschen` von Hand starten. Er löscht nur, wenn die Frist erreicht ist.
 7. Nächstes Jahr: Veranstaltung → **Nächstes Jahr vorbereiten**: alle Slots auf das neue Datum verschieben. Dann wieder bei Schritt 1 beginnen.
 
 ## Link für die Homepage
@@ -102,7 +106,7 @@ Den Admin-Bereich nicht verlinken.
 | Was | Wo | Wie lange |
 |---|---|---|
 | Familienname, Schwerpunkt, gewählter Termin, Code | Firestore, Google Cloud Region europe-west3 (Frankfurt) | bis „Jahrgang abschließen“, spätestens X Tage nach dem letzten Termin (Standard 28) |
-| E-Mail-Adresse (nur wenn freiwillig angegeben) | wie oben | wie oben |
+| E-Mail-Adresse (Pflicht bei Online-Anmeldung; zusätzlich als Eintrag „Adresse ist vergeben“ in der Sammlung `emails`) | wie oben | wie oben |
 | Interne Notizen der Schule | wie oben | wie oben |
 | Protokoll (wer hat wann gebucht, umgebucht, storniert) | wie oben | wie oben |
 | Anonyme technische Kennung des Geräts | Firebase Authentication | unbegrenzt, aber ohne Bezug zu einer Person; die Zuordnung zur Anmeldung wird mit gelöscht |
@@ -131,9 +135,11 @@ z. B. http://localhost:5173/?emulator und http://localhost:5173/admin/?emulator 
 |---|---|
 | `index.html`, `src/eltern.js` | Elternansicht |
 | `admin/index.html`, `src/admin.js` | Admin-Bereich |
+| `src/auswertung.js` | Admin-Seite „Auswertung“ (Diagramme ohne externe Bibliothek) |
 | `src/buchung.js` | Buchungslogik (Anmelden, Umbuchen, Stornieren), auch von den Tests benutzt |
 | `src/gemeinsam.js` | Hilfsfunktionen, Standardtexte, Kalenderdatei |
 | `src/styles.css` | Gestaltung aus der Demo |
 | `firestore.rules` | Zugriffsregeln |
 | `tests/regeln.test.js` | Tests im Emulator |
+| `tests/hilfen.test.js` | Tests für CSV-Export und Kalenderwoche |
 | `werkzeuge/firebase-wartung.mjs` | Regeln veröffentlichen, automatische Löschung (für die Actions) |
