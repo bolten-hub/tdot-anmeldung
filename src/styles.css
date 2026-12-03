@@ -1,5 +1,5 @@
 /* Anmeldetool – Grundlayout. Farben kommen aus den Einstellungen (--primary, --accent). */
-:root { --primary: #1f4e79; --accent: #c8102e; --bg: #fff; --text: #1d232b; --muted: #66707c; --line: #dfe3e8; --soft: #f4f6f9; --ok: #1e7b45; --warn: #9a6200; --err: #b3261e; --radius: 10px; }
+:root { --primary: #1f4e79; --accent: #c8102e; --bg: #fff; --text: #1d232b; --muted: #5f6974; --line: #dfe3e8; --soft: #f4f6f9; --ok: #1e7b45; --warn: #9a6200; --err: #b3261e; --radius: 10px; }
 * { box-sizing: border-box; }
 body { margin: 0; font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color: var(--text); background: var(--bg); }
 .wrap { max-width: 860px; margin: 0 auto; padding: 20px 16px 30px; }
@@ -134,3 +134,20 @@ input.code-input { font: 600 1.3rem ui-monospace, "SF Mono", Menlo, Consolas, mo
 }
 #druck { display: none; }
 @media print { body.drucken #app { display: none !important; } body.drucken #druck { display: block; } }
+
+/* nur für Screenreader */
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+h1:focus { outline: none; }
+
+/* Auswertung: selbst gezeichnete Diagramme */
+.diagramm { width: 100%; height: auto; display: block; font-size: 11px; fill: var(--muted); }
+.diagramm .gitter { stroke: var(--line); stroke-width: 1; }
+.diagramm .saeule { fill: var(--primary); }
+.diagramm .ziel:hover .saeule { opacity: .8; }
+.diagramm .verlauf { fill: none; stroke: var(--primary); stroke-width: 2; stroke-linejoin: round; }
+.diagramm .punkt { fill: var(--primary); stroke: #fff; stroke-width: 2; opacity: 0; }
+.diagramm .ziel:hover .punkt { opacity: 1; }
+.diagramm .kapazitaet { stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 5 4; }
+.diagramm .kap-text, .diagramm .wert { fill: var(--text); font-weight: 600; }
+table.kreuz td, table.kreuz th { white-space: nowrap; }
+table.kreuz tr.summe td { border-top: 2px solid var(--line); }

@@ -4,12 +4,12 @@ import './styles.css';
 import { onAuthStateChanged, signInAnonymously } from 'firebase/auth';
 import { collection, doc, onSnapshot } from 'firebase/firestore';
 import {
-  BuchungsFehler, anmelden, buchungsStatus, codeAnzeigen, codeBereinigen, codeGueltig, fehlerText,
+  BuchungsFehler, NICHT_OFFEN, anmelden, buchungsStatus, codeAnzeigen, codeBereinigen, codeGueltig, fehlerText,
   ladeAnmeldung, schwerpunktAendern, stornieren, umbuchen,
 } from './buchung.js';
 import {
-  $, SCHULE, STANDARD, box, chips, esc, farbeSetzen, firebase, fmtDT, fmtDate, frei, herunterladen,
-  kalenderDatei, nl2p, slotLabel, slotTime, sortSlots, speicher,
+  $, SCHULE, STANDARD, box, chips, esc, farbeSetzen, firebase, fmtDT, fmtDate, fokusUeberschrift, frei, herunterladen,
+  kalenderDatei, nl2p, slotLabel, slotTime, sortSlots, speicher, telefonHinweis,
 } from './gemeinsam.js';
 
 const { db, auth } = firebase();
@@ -27,6 +27,7 @@ const S = {
   code: null,
   anm: null,
   laedt: false,
+  fokus: false, // nach einem Seitenwechsel die Überschrift fokussieren
   geoeffnet: Date.now(),
 };
 
@@ -63,7 +64,7 @@ function codeAusAdresse() {
 function slotPicker(gewaehlt = null, aktuell = null, waehlbar = true) {
   const gruppen = {};
   sortSlots(S.slots).forEach((s) => { (gruppen[s.datum] ||= []).push(s); });
-  return `<div class="slots">${Object.entries(gruppen).map(([d, liste]) => `<h3 class="slot-date">${fmtDate(d)}</h3><div class="slot-grid">${liste.map((s) => {
+  return `<div class="slots" role="radiogroup" aria-label="Termin">${Object.entries(gruppen).map(([d, liste]) => `<h3 class="slot-date">${fmtDate(d)}</h3><div class="slot-grid">${liste.map((s) => {
     const f = frei(s);
     const cur = aktuell === s.id;
     const dis = !waehlbar || cur || f < 1;
@@ -76,7 +77,7 @@ function slotPicker(gewaehlt = null, aktuell = null, waehlbar = true) {
 }
 
 const fuss = () => `<footer class="foot">${SCHULE} · <a href="${esc(v().datenschutzUrl)}" target="_blank" rel="noopener">Datenschutz</a></footer>`;
-const fehlerBoxen = () => S.fehler.map((e) => box('error', esc(e))).join('');
+const fehlerBoxen = () => S.fehler.map((e) => box('error', esc(e + telefonHinweis(v().telefon)))).join('');
 
 function zusammenfassung(a, mitCode = false) {
   const s = slotById(a.slotId);
@@ -102,6 +103,7 @@ function render() {
   else h = ansichtBuchen();
   app.innerHTML = h + fuss();
   S.fehler = [];
+  if (S.fokus) { S.fokus = false; fokusUeberschrift(app); }
 }
 
 function ansichtBuchen() {
@@ -119,7 +121,7 @@ function ansichtBuchen() {
   h += `<form data-form="anmelden" class="booking"><h2>1. Termin wählen</h2>${slotPicker(f.slot || null, null, st === 'offen')}`;
   if (st === 'offen') {
     h += `<h2>2. Ihre Angaben</h2><div class="card"><div class="row"><label class="field"><span>Familienname *</span><input name="familie" required minlength="2" maxlength="60" value="${esc(f.familie)}" autocomplete="family-name"></label>`
-      + (ev.emailAbfragen ? `<label class="field"><span>E-Mail-Adresse (freiwillig)</span><input type="email" name="email" maxlength="254" value="${esc(f.email)}" autocomplete="email"><small>Nur für den Fall, dass die Schule Sie kurzfristig informieren muss. Sie erhalten keine automatischen E-Mails.</small></label>` : '')
+      + `<label class="field"><span>E-Mail-Adresse *</span><input type="email" name="email" required maxlength="254" value="${esc(f.email)}" autocomplete="email"><small>Pro E-Mail-Adresse ist eine Anmeldung möglich. Die Schule nutzt sie nur, falls sie Sie kurzfristig informieren muss. Sie erhalten keine automatischen E-Mails.</small></label>`
       + '</div>'
       + `<div class="field"><span>Besonderes Interesse * <small style="display:inline;font-weight:400">(bitte einen Schwerpunkt wählen)</small></span>${chips(ev.schwerpunkte, f.int || '')}</div>`
       + '<label class="hp" aria-hidden="true">Bitte leer lassen <input name="website" tabindex="-1" autocomplete="off"></label>'
@@ -136,7 +138,7 @@ function ansichtErfolg() {
   if (!a) { S.ansicht = 'buchen'; return ansichtBuchen(); }
   return `<h1>${esc(ev.titel)}</h1>`
     + box('success', '<strong>Vielen Dank, die Anmeldung war erfolgreich!</strong>')
-    + `<div class="card"><p><strong>Ihr persönlicher Code</strong></p><div class="code-box">${esc(codeAnzeigen(a.code))}</div>`
+    + `<div class="card"><p><strong>Ihr persönlicher Code</strong></p><div class="code-box"><span aria-hidden="true">${esc(codeAnzeigen(a.code))}</span><span class="sr-only">${esc(a.code.split('').join(' '))}</span></div>`
     + '<p>Bitte notieren Sie sich diesen Code, drucken Sie die Seite aus oder machen Sie ein Foto davon. Mit dem Code können Sie Ihre Anmeldung später ansehen, ändern oder stornieren. Wir verschicken <strong>keine</strong> Bestätigung per E-Mail.</p>'
     + '<p class="actions no-print"><button class="btn" data-act="kalender">In den Kalender eintragen</button><button class="btn btn-ghost" data-act="drucken">Drucken</button></p></div>'
     + `<div class="card">${zusammenfassung(a)}${nl2p(ev.hinweis)}</div>`
@@ -150,13 +152,13 @@ function ansichtVerwalten() {
     return `<h1>${esc(ev.titel)}</h1><h2>Anmeldung verwalten</h2>${S.meldung ? box('success', esc(S.meldung)) : ''}${fehlerBoxen()}`
       + '<p>Sie haben sich bereits angemeldet und möchten den Termin ändern oder stornieren? Geben Sie Ihren Code ein.</p>'
       + `<form data-form="code" class="card"><label class="field"><span>Ihr Code</span><input name="code" class="code-input" required autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX" maxlength="20"></label><button class="btn"${S.laedt ? ' disabled' : ''}>Anmeldung anzeigen</button> <button type="button" class="btn btn-ghost" data-act="zurueck">Zurück</button></form>`
-      + `<p class="small">${esc(ev.kontaktHinweis)}</p>`;
+      + `<p class="small">${esc(ev.kontaktHinweis + telefonHinweis(ev.telefon))}</p>`;
   }
   const st = buchungsStatus(S.v);
   let h = `<h1>Ihre Anmeldung</h1><p class="lead">${esc(ev.titel)}</p>${S.meldung ? box('success', esc(S.meldung)) : ''}${fehlerBoxen()}`;
   h += `<div class="card">${zusammenfassung(a, true)}${nl2p(ev.hinweis)}<p class="actions no-print"><button class="btn btn-small btn-ghost" data-act="kalender">In den Kalender eintragen</button><button class="btn btn-small btn-ghost" data-act="drucken">Drucken</button></p></div>`;
   if (st !== 'offen') {
-    return h + (st === 'geschlossen' ? box('info', 'Online-Änderungen sind nicht mehr möglich. Bitte wenden Sie sich direkt an die Schule.') : '')
+    return h + (st === 'geschlossen' ? box('info', esc(`Online-Änderungen sind nicht mehr möglich. Bitte wenden Sie sich direkt an die Schule.${telefonHinweis(ev.telefon)}`)) : '')
       + '<p><button class="btn btn-ghost" data-act="abmelden">Fertig</button></p>';
   }
   h += `<h2>Termin ändern</h2><form data-form="umbuchen" class="booking"><p class="small">Der bisherige Platz wird erst freigegeben, wenn die Umbuchung geklappt hat.</p>${slotPicker(null, a.slotId)}<button class="btn">Termin ändern</button></form>`;
@@ -181,6 +183,7 @@ async function codeLaden(code) {
     S.fehler = [fehlerText(e)];
   }
   S.laedt = false;
+  S.fokus = true;
   render();
   window.scrollTo(0, 0);
 }
@@ -207,6 +210,7 @@ document.addEventListener('click', (e) => {
     case 'drucken': window.print(); return;
     default: return;
   }
+  S.fokus = true;
   render();
   window.scrollTo(0, 0);
 });
@@ -221,6 +225,10 @@ document.addEventListener('submit', async (e) => {
   const uid = auth.currentUser?.uid;
   S.meldung = null;
   try {
+    // Buchungsschluss o. Ä.: sofort melden, ohne erst beim Server anzufragen
+    if (['anmelden', 'umbuchen', 'schwerpunkt', 'stornieren'].includes(f.dataset.form) && buchungsStatus(S.v) !== 'offen') {
+      throw new BuchungsFehler('geschlossen', NICHT_OFFEN);
+    }
     switch (f.dataset.form) {
       case 'anmelden': {
         S.form = { ...d, int: d.int };
@@ -230,7 +238,7 @@ document.addEventListener('submit', async (e) => {
         if (!uid) throw new BuchungsFehler('eingabe', 'Keine Verbindung zum Server. Bitte laden Sie die Seite neu.');
         S.laedt = true; render();
         const s = slotById(d.slot);
-        const code = await anmelden(db, uid, { slotId: d.slot, familie: d.familie, schwerpunkt: d.int, email: d.email || '' }, s ? slotLabel(s) : '');
+        const code = await anmelden(db, uid, { slotId: d.slot, familie: d.familie, schwerpunkt: d.int, email: d.email }, s ? slotLabel(s) : '');
         speicher.set(SPEICHER_CODE, code);
         S.anm = await ladeAnmeldung(db, code);
         S.code = code;
@@ -273,6 +281,7 @@ document.addEventListener('submit', async (e) => {
     if (err instanceof BuchungsFehler && err.art === 'weg') { S.anm = null; }
   }
   S.laedt = false;
+  S.fokus = true;
   render();
   window.scrollTo(0, 0);
 });

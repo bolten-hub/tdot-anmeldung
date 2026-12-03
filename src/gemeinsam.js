@@ -17,7 +17,7 @@ export const STANDARD = {
   kontaktHinweis: 'Code vergessen? Bitte wenden Sie sich an das Sekretariat der Schule. Dort kann man Ihre Anmeldung anhand des Familiennamens finden.',
   ort: 'Norbert-Gymnasium Knechtsteden',
   farbe: '#1f4e79',
-  emailAbfragen: true,
+  telefon: '',
   loeschTage: 28,
   aktiv: false,
 };
@@ -40,7 +40,8 @@ export function firebase() {
 export const $ = (s, root = document) => root.querySelector(s);
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const nl2p = (s) => (s || '').trim().split(/\n{2,}/).filter(Boolean).map((p) => `<p>${esc(p).replace(/\n/g, '<br>')}</p>`).join('');
-export const box = (t, html) => `<div class="alert alert-${t}">${html}</div>`;
+// Fehler werden vom Screenreader sofort vorgelesen (alert), andere Meldungen höflich (status)
+export const box = (t, html) => `<div class="alert alert-${t}" role="${t === 'error' ? 'alert' : 'status'}">${html}</div>`;
 
 const WD = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
 export const pad = (n) => String(n).padStart(2, '0');
@@ -61,7 +62,26 @@ export function farbeSetzen(farbe) {
 }
 
 // Schwerpunkt-Auswahl als Chips (Radio-Verhalten), wie in der Demo
-export const chips = (liste, gewaehlt = '', pflicht = true) => `<div class="chips" role="radiogroup">${liste.map((i) => `<label class="chip"><input type="radio" name="int" value="${esc(i)}"${gewaehlt === i ? ' checked' : ''}${pflicht ? ' required' : ''}><span>${esc(i)}</span></label>`).join('')}</div>`;
+export const chips = (liste, gewaehlt = '', pflicht = true, name = 'Besonderes Interesse') => `<div class="chips" role="radiogroup" aria-label="${esc(name)}">${liste.map((i) => `<label class="chip"><input type="radio" name="int" value="${esc(i)}"${gewaehlt === i ? ' checked' : ''}${pflicht ? ' required' : ''}><span>${esc(i)}</span></label>`).join('')}</div>`;
+
+// CSV-Zelle für Excel. Zellen, die mit = + - @ beginnen, würde Excel als Formel ausführen –
+// ein vorangestelltes ' verhindert das.
+export function csvZelle(c) {
+  let t = String(c ?? '');
+  if (/^[=+\-@\t\r]/.test(t)) t = `'${t}`;
+  return `"${t.replace(/"/g, '""')}"`;
+}
+
+// Hinweis mit Telefonnummer des Sekretariats (nur wenn im Admin-Bereich eingetragen)
+export const telefonHinweis = (tel) => (tel ? ` Bei Fragen erreichen Sie das Sekretariat unter ${tel}.` : '');
+
+// Fokus nach einem Seitenwechsel auf die Überschrift setzen (Tastatur und Screenreader)
+export function fokusUeberschrift(root = document) {
+  const h = root.querySelector('h1');
+  if (!h) return;
+  h.setAttribute('tabindex', '-1');
+  h.focus({ preventScroll: true });
+}
 
 // ---------- Kalenderdatei (.ics) mit Erinnerung einen Tag vorher ----------
 const icsText = (s) => String(s || '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');

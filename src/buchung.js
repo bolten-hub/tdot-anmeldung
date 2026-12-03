@@ -19,7 +19,10 @@ export function erzeugeCode() {
 // Wenn viele Familien gleichzeitig buchen, lehnen die Regeln einen Schreibvorgang ab, der auf einem
 // veralteten Zählerstand beruht. Dann einfach mit frischen Daten neu versuchen.
 // (Überbuchen ist dabei nie möglich – das verhindern die Regeln.)
-async function mitWiederholung(aktion, versuche = 8) {
+// Bei einer Ablehnung wird zuerst geprüft, ob die Anmeldung überhaupt (noch) offen ist –
+// dann kommt die Meldung sofort statt nach mehreren vergeblichen Versuchen.
+export const NICHT_OFFEN = 'Die Online-Anmeldung ist zurzeit nicht möglich (noch nicht freigeschaltet oder Buchungsschluss). Bitte laden Sie die Seite neu.';
+async function mitWiederholung(db, aktion, versuche = 8) {
   for (let i = 1; ; i++) {
     try {
       return await aktion();
@@ -27,6 +30,10 @@ async function mitWiederholung(aktion, versuche = 8) {
       const nochmal = !(e instanceof BuchungsFehler)
         && ['permission-denied', 'aborted', 'failed-precondition'].includes(e?.code);
       if (!nochmal || i >= versuche) throw e;
+      if (e.code === 'permission-denied' && i === 1) {
+        const v = await getDoc(doc(db, 'oeffentlich', 'veranstaltung')).catch(() => null);
+        if (v && buchungsStatus(v.exists() ? v.data() : null) !== 'offen') throw new BuchungsFehler('geschlossen', NICHT_OFFEN);
+      }
       await new Promise((r) => setTimeout(r, 80 + Math.random() * 250 * i));
     }
   }
@@ -92,7 +99,7 @@ export async function anmelden(db, uid, daten, slotText = '') {
   const geraetRef = doc(db, 'geraete', uid);
   const emailRef = doc(db, 'emails', email);
 
-  await mitWiederholung(() => runTransaction(db, async (tx) => {
+  await mitWiederholung(db, () => runTransaction(db, async (tx) => {
     const slot = await tx.get(slotRef);
     if (!slot.exists()) throw new BuchungsFehler('eingabe', 'Bitte wählen Sie einen Termin.');
     // Gibt es zu dieser Adresse schon eine Anmeldung? Die Regeln erlauben das Lesen nur,
@@ -134,7 +141,7 @@ export async function ladeAnmeldung(db, code) {
 
 export async function umbuchen(db, code, neuSlotId, slotText = '') {
   const anmRef = doc(db, 'anmeldungen', code);
-  await mitWiederholung(() => runTransaction(db, async (tx) => {
+  await mitWiederholung(db, () => runTransaction(db, async (tx) => {
     const anm = await tx.get(anmRef);
     if (!anm.exists()) throw new BuchungsFehler('weg', 'Zu diesem Code gibt es keine Anmeldung mehr.');
     const a = anm.data();
@@ -169,7 +176,7 @@ export async function schwerpunktAendern(db, code, schwerpunkt) {
 
 export async function stornieren(db, code, slotText = '') {
   const anmRef = doc(db, 'anmeldungen', code);
-  await mitWiederholung(() => runTransaction(db, async (tx) => {
+  await mitWiederholung(db, () => runTransaction(db, async (tx) => {
     const anm = await tx.get(anmRef);
     if (!anm.exists()) throw new BuchungsFehler('weg', 'Zu diesem Code gibt es keine Anmeldung mehr.');
     const a = anm.data();
