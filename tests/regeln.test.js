@@ -170,11 +170,11 @@ describe('Anmelden', () => {
 
   test('Vor "buchbar ab" und nach Buchungsschluss keine Anmeldung', async () => {
     await grunddaten({ buchbarAb: jetzt + tag });
-    await assertFails(anmelden(familie('f1'), 'f1', daten()));
+    await assert.rejects(anmelden(familie('f1'), 'f1', daten()), /nicht möglich/);
     await grunddaten({ buchbarAb: jetzt - 2 * tag, schluss: jetzt - tag });
-    await assertFails(anmelden(familie('f1'), 'f1', daten()));
+    await assert.rejects(anmelden(familie('f1'), 'f1', daten()), /nicht möglich/);
     await grunddaten({ aktiv: false });
-    await assertFails(anmelden(familie('f1'), 'f1', daten()));
+    await assert.rejects(anmelden(familie('f1'), 'f1', daten()), /nicht möglich/);
   });
 });
 
@@ -222,8 +222,9 @@ describe('Ändern und Stornieren', () => {
     await env.withSecurityRulesDisabled(async (ctx) => {
       await updateDoc(doc(ctx.firestore(), 'oeffentlich', 'veranstaltung'), { schluss: Timestamp.fromMillis(jetzt - 1000) });
     });
-    await assertFails(stornieren(familie('f1'), code));
-    await assertFails(umbuchen(familie('f1'), code, 's2'));
+    // klare Meldung sofort (Regeln lehnen ab, dann wird der Buchungszeitraum geprüft)
+    await assert.rejects(stornieren(familie('f1'), code), /nicht möglich/);
+    await assert.rejects(umbuchen(familie('f1'), code, 's2'), /nicht möglich/);
     await assertFails(schwerpunktAendern(familie('f1'), code, 'Sport'));
   });
 
@@ -274,6 +275,27 @@ describe('E-Mail-Adresse', () => {
     await assertFails(b.commit());
   });
 
+  test('Fremde Adresse kann man weder freigeben noch vorab belegen', async () => {
+    const code = await anmelden(familie('f1'), 'f1', daten('s1', { email: 'a@b.de' }));
+    await assertFails(deleteDoc(doc(familie('f2'), 'emails', 'a@b.de')));
+    await assertFails(setDoc(doc(familie('f2'), 'emails', 'opfer@b.de'), { code }));
+    await assertFails(setDoc(doc(familie('f2'), 'emails', 'opfer@b.de'), { code: erzeugeCode() }));
+  });
+
+  test('Admin kann eine Adresse eintragen, danach ist sie für Familien belegt', async () => {
+    const db = admin();
+    const code = erzeugeCode();
+    const b = writeBatch(db);
+    b.set(doc(db, 'anmeldungen', code), { slotId: 's1', familie: 'Telefon', schwerpunkt: 'Sport', email: 'tel@b.de', quelle: 'admin', uid: '', erstellt: serverTimestamp(), geaendert: serverTimestamp() });
+    b.update(doc(db, 'slots', 's1'), { belegt: 1, letzte: code });
+    b.set(doc(db, 'emails', 'tel@b.de'), { code });
+    await assertSucceeds(b.commit());
+    await assert.rejects(anmelden(familie('f1'), 'f1', daten('s1', { email: 'tel@b.de' })), /bereits eine Anmeldung/);
+    // Familie storniert die vom Admin eingetragene Anmeldung mit dem Code: Adresse wird frei
+    await stornieren(familie('f1'), code);
+    await anmelden(familie('f1'), 'f1', daten('s1', { email: 'tel@b.de' }));
+  });
+
   test('Gleichzeitig zweimal dieselbe Adresse: nur eine Anmeldung', async () => {
     const erg = await Promise.allSettled([1, 2, 3].map((i) => anmelden(familie(`d${i}`), `d${i}`, daten('s1', { email: 'doppelt@b.de' }))));
     assert.equal(erg.filter((e) => e.status === 'fulfilled').length, 1);
@@ -299,6 +321,21 @@ describe('Fehler aus der Prüfung vom 03.12.', () => {
     await anmelden(familie('f1'), 'f1', daten('s1'));
     await assertFails(deleteDoc(doc(admin(), 'slots', 's1')));
     await assertSucceeds(deleteDoc(doc(admin(), 'slots', 's2')));
+  });
+});
+
+describe('Buchungszeitraum', () => {
+  test('Vor „buchbar ab“: sofort verständliche Meldung statt vieler Versuche', async () => {
+    await grunddaten({ buchbarAb: jetzt + tag });
+    const start = Date.now();
+    await assert.rejects(anmelden(familie('f1'), 'f1', daten()), /nicht möglich/);
+    assert.ok(Date.now() - start < 3000, 'Meldung kam zu spät');
+  });
+
+  test('Inaktive Veranstaltung: keine Anmeldung', async () => {
+    await grunddaten({ aktiv: false });
+    await assert.rejects(anmelden(familie('f1'), 'f1', daten()), /nicht möglich/);
+    assert.equal((await slot('s1')).belegt, 0);
   });
 });
 
