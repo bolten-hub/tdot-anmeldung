@@ -55,6 +55,7 @@ async function loeschen() {
   if (!n) { console.log('Keine Anmeldungen vorhanden.'); return; }
   await allesLoeschen(db, 'notizen');
   await allesLoeschen(db, 'geraete');
+  await allesLoeschen(db, 'emails');
   await allesLoeschen(db, 'protokoll');
   const b = db.batch();
   slots.forEach((d) => b.update(d.ref, { belegt: 0, letzte: '' }));
