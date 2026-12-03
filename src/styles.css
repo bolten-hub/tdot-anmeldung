@@ -151,3 +151,8 @@ h1:focus { outline: none; }
 .diagramm .kap-text, .diagramm .wert { fill: var(--text); font-weight: 600; }
 table.kreuz td, table.kreuz th { white-space: nowrap; }
 table.kreuz tr.summe td { border-top: 2px solid var(--line); }
+
+/* Datenschutzhinweis über der Einwilligung */
+.datenschutz-info { margin: 14px 0 6px; padding: 10px 14px; border: 1px solid var(--line); border-radius: var(--radius); background: #fff; font-size: .92rem; }
+.datenschutz-info summary { cursor: pointer; font-weight: 600; color: var(--primary); }
+.datenschutz-info p { margin: .6em 0 0; }

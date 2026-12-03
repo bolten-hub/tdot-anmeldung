@@ -112,6 +112,7 @@ Den Admin-Bereich nicht verlinken.
 | Anonyme technische Kennung des Geräts | Firebase Authentication | unbegrenzt, aber ohne Bezug zu einer Person; die Zuordnung zur Anmeldung wird mit gelöscht |
 | Code der eigenen Anmeldung | im Browser der Familie (localStorage), damit „Anmeldung ansehen“ funktioniert | bis zur Stornierung oder bis der Browser-Speicher gelöscht wird |
 
+- Auf der Anmeldeseite steht über der Einwilligung ein aufklappbarer **Datenschutzhinweis**: welche Daten, wo, wie lange (die Löschfrist wird automatisch eingesetzt). Der Text ist im Admin-Bereich unter „Veranstaltung“ änderbar.
 - Es werden **keine** Vornamen, Kindernamen, Grundschulen oder Personenzahlen abgefragt.
 - Es werden **keine** externen Schriften, Skripte oder Tracker geladen. Es gibt kein Google reCAPTCHA.
 - Die Seiten liegen bei **GitHub Pages** (GitHub Inc., USA). GitHub speichert dabei technisch bedingt die IP-Adresse der Besucher in Server-Protokollen. Die Anmeldedaten selbst gehen nicht über GitHub.

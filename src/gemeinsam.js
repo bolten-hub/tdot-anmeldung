@@ -18,6 +18,8 @@ export const STANDARD = {
   ort: 'Norbert-Gymnasium Knechtsteden',
   farbe: '#1f4e79',
   telefon: '',
+  // {tage} wird durch die Löschfrist ersetzt
+  speicherHinweis: 'Gespeichert werden: Familienname, E-Mail-Adresse, gewählter Schwerpunkt, gewählter Termin und Ihr persönlicher Code.\n\nWo: in Google Firebase (Google Ireland Ltd.), Rechenzentrum Frankfurt am Main (EU). Zusätzlich merkt sich Ihr Browser auf diesem Gerät den Code, damit Sie die Anmeldung wiederfinden.\n\nWie lange: Die Daten werden spätestens {tage} Tage nach dem letzten Termin automatisch gelöscht. Wenn Sie stornieren, wird Ihre Anmeldung sofort gelöscht.\n\nDie Daten werden nur von der Schule zur Organisation des Termins genutzt und nicht weitergegeben. Sie erhalten keine automatischen E-Mails.',
   loeschTage: 28,
   aktiv: false,
 };
@@ -71,6 +73,9 @@ export function csvZelle(c) {
   if (/^[=+\-@\t\r]/.test(t)) t = `'${t}`;
   return `"${t.replace(/"/g, '""')}"`;
 }
+
+// Datenschutzhinweis mit eingesetzter Löschfrist
+export const speicherText = (ev) => String(ev.speicherHinweis || '').replace(/\{tage\}/g, String(ev.loeschTage || 28));
 
 // Hinweis mit Telefonnummer des Sekretariats (nur wenn im Admin-Bereich eingetragen)
 export const telefonHinweis = (tel) => (tel ? ` Bei Fragen erreichen Sie das Sekretariat unter ${tel}.` : '');

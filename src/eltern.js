@@ -9,7 +9,7 @@ import {
 } from './buchung.js';
 import {
   $, SCHULE, STANDARD, box, chips, esc, farbeSetzen, firebase, fmtDT, fmtDate, fokusUeberschrift, frei, herunterladen,
-  kalenderDatei, nl2p, slotLabel, slotTime, sortSlots, speicher, telefonHinweis,
+  kalenderDatei, nl2p, slotLabel, slotTime, sortSlots, speicher, speicherText, telefonHinweis,
 } from './gemeinsam.js';
 
 const { db, auth } = firebase();
@@ -125,6 +125,7 @@ function ansichtBuchen() {
       + '</div>'
       + `<div class="field"><span>Besonderes Interesse * <small style="display:inline;font-weight:400">(bitte einen Schwerpunkt wählen)</small></span>${chips(ev.schwerpunkte, f.int || '')}</div>`
       + '<label class="hp" aria-hidden="true">Bitte leer lassen <input name="website" tabindex="-1" autocomplete="off"></label>'
+      + (speicherText(ev).trim() ? `<details class="datenschutz-info"><summary>Welche Daten speichern wir, wo und wie lange?</summary>${nl2p(speicherText(ev))}</details>` : '')
       + `<label class="check"><input type="checkbox" name="datenschutz" value="1" required> <span>${esc(ev.datenschutzText)} <a href="${esc(ev.datenschutzUrl)}" target="_blank" rel="noopener">Datenschutzerklärung</a> *</span></label>`
       + `<button class="btn btn-big"${S.laedt ? ' disabled' : ''}>${S.laedt ? 'Wird gesendet …' : 'Verbindlich anmelden'}</button></div>`;
   }

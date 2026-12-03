@@ -390,6 +390,7 @@ function ansichtEvent() {
     + `<label class="field"><span>Buchungsschluss</span><input type="datetime-local" name="schluss" value="${dtInput(e.schluss)}" required><small>Danach keine Online-Anmeldung, -Änderung oder -Stornierung mehr.</small></label></div></div>`
     + '<div class="card"><h2 style="margin-top:0">Angaben der Familien</h2><p class="small">Familienname, E-Mail-Adresse (Pflicht, je Adresse eine Anmeldung) und ein Schwerpunkt.</p>'
     + `<label class="field"><span>Schwerpunkte für „Besonderes Interesse“</span><small>Ein Schwerpunkt pro Zeile. Familien wählen bei der Anmeldung genau einen davon.</small><textarea name="schwerpunkte" style="min-height:130px">${esc(e.schwerpunkte.join('\n'))}</textarea></label>`
+    + `<label class="field"><span>Datenschutzhinweis (aufklappbar über der Einwilligung)</span><textarea name="speicherHinweis" style="min-height:160px">${esc(e.speicherHinweis)}</textarea><small>{tage} wird automatisch durch die Löschfrist (unten) ersetzt. Leer lassen, um den Kasten auszublenden.</small></label>`
     + `<label class="field"><span>Text der Einwilligung (Datenschutz)</span><textarea name="datenschutzText" style="min-height:70px">${esc(e.datenschutzText)}</textarea></label>`
     + `<label class="field"><span>Adresse der Datenschutzerklärung</span><input type="url" name="datenschutzUrl" value="${esc(e.datenschutzUrl)}"></label>`
     + `<label class="field"><span>Hinweis „Code vergessen“</span><input name="kontaktHinweis" value="${esc(e.kontaktHinweis)}"></label>`
@@ -616,7 +617,7 @@ document.addEventListener('submit', async (e) => {
         await setDoc(doc(db, 'oeffentlich', 'veranstaltung'), {
           titel: d.titel.trim(), einleitung: d.einleitung, hinweis: d.hinweis, ort: d.ort.trim(), aktiv: d.aktiv === '1',
           buchbarAb: Timestamp.fromMillis(ab), schluss: Timestamp.fromMillis(bis), telefon: (d.telefon || '').trim(),
-          schwerpunkte: liste, datenschutzText: d.datenschutzText.trim(), datenschutzUrl: d.datenschutzUrl.trim(), kontaktHinweis: d.kontaktHinweis.trim(),
+          schwerpunkte: liste, speicherHinweis: (d.speicherHinweis || '').trim(), datenschutzText: d.datenschutzText.trim(), datenschutzUrl: d.datenschutzUrl.trim(), kontaktHinweis: d.kontaktHinweis.trim(),
           loeschTage: Math.max(1, parseInt(d.loeschTage, 10) || 28),
         }, { merge: true });
         await log('Veranstaltung gespeichert');
